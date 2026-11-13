@@ -8,7 +8,7 @@
 
     <!-- Row 1: Numbers with Shifted Characters -->
     <Row>
-        <Key android:codes="49" app:shiftedCode="2676" android:keyLabel="1" android:keyEdgeFlags="left" />
+        <Key android:codes="49" app:shiftedCode="2676" android:keyLabel="1"  android:keyEdgeFlags="left" />
         <Key android:codes="50" app:shiftedCode="2404" android:keyLabel="2" />
         <Key android:codes="51" app:shiftedCode="2585" android:keyLabel="3" />
         <Key android:codes="52" app:shiftedCode="2590" android:keyLabel="4" />
@@ -36,7 +36,7 @@
 
     <!-- Row 3 -->
     <Row>
-        <Key android:codes="2565" app:shiftedCode="2675" android:keyLabel="ਅ" android:horizontalGap="4%p" android:keyEdgeFlags="left" />
+        <Key android:codes="2565" app:shiftedCode="2675" android:keyLabel="ਅ" android:keyEdgeFlags="left" />
         <Key android:codes="2616" app:shiftedCode="2614" android:keyLabel="ਸ" />
         <Key android:codes="2598" app:shiftedCode="2599" android:keyLabel="ਦ" />
         <Key android:codes="2593" app:shiftedCode="2594" android:keyLabel="ਡ" />

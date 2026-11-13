@@ -124,11 +124,6 @@ class MainActivity : AppCompatActivity() {
             shareApp()
         }
 
-        // ਸੈਟਿੰਗਾਂ (Vibrate, Sound, Popup)
-        setupToggleListener(findViewById(R.id.switch_vibrate), "vibrate_on_keypress")
-        setupToggleListener(findViewById(R.id.switch_sound), "sound_on_keypress")
-        setupToggleListener(findViewById(R.id.switch_popup), "popup_on_keypress")
-
         checkNotificationPermission()
 
         // Handle Back Button Confirmation
@@ -355,14 +350,6 @@ class MainActivity : AppCompatActivity() {
                 startActivity(openIntent)
             }
             .show()
-    }
-
-    private fun setupToggleListener(switch: SwitchCompat, prefKey: String) {
-        switch.setOnCheckedChangeListener { _, isChecked ->
-            sharedPreferences.edit().putBoolean(prefKey, isChecked).apply()
-            // ਕੀਬੋਰਡ ਨੂੰ ਦੱਸਣਾ ਕਿ ਸੈਟਿੰਗ ਬਦਲ ਗਈ ਹੈ
-            sendBroadcast(Intent(ImeConstants.ACTION_SETTINGS_CHANGED))
-        }
     }
 
     private fun shareApp() {

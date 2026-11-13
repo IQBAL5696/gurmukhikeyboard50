@@ -1,0 +1,549 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widgetClockRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:padding="3dp">
+
+    <ImageView
+        android:id="@+id/widgetClockRootBg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_nanakshahi_clock_bg_plum"
+        android:importantForAccessibility="no" />
+
+    <!-- 1. Top Header Row -->
+    <RelativeLayout
+        android:id="@+id/headerRow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_alignParentTop="true">
+
+        <ImageView
+            android:id="@+id/imgAppLogo"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_alignParentLeft="true"
+            android:layout_alignParentStart="true"
+            android:layout_centerVertical="true"
+            android:contentDescription="App Logo"
+            android:src="@mipmap/ic_launcher" />
+
+        <LinearLayout
+            android:id="@+id/dateHeaderGroup"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_centerVertical="true"
+            android:layout_marginStart="4dp"
+            android:layout_marginLeft="4dp"
+            android:layout_toEndOf="@id/imgAppLogo"
+            android:layout_toRightOf="@id/imgAppLogo"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/txtClockDay"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="ਸ਼ਨੀਚਰਵਾਰ"
+                android:textColor="#EBB060"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/txtClockGregDate"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="31 ਅਕਤੂਬਰ 2026"
+                android:textColor="#FFFFFF"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Large, Easy-to-Tap Top Right Buttons -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_alignParentEnd="true"
+            android:layout_alignParentRight="true"
+            android:layout_centerVertical="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/btnToggleTheme"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:layout_marginRight="6dp"
+                android:background="@drawable/widget_desi_badge_bg"
+                android:clickable="true"
+                android:focusable="true"
+                android:paddingLeft="12dp"
+                android:paddingTop="6dp"
+                android:paddingRight="12dp"
+                android:paddingBottom="6dp"
+                android:text="🎨 ਥੀਮ"
+                android:textColor="#F5C77E"
+                android:textSize="13.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/btnToggleLayout"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/widget_desi_badge_bg"
+                android:clickable="true"
+                android:focusable="true"
+                android:paddingLeft="12dp"
+                android:paddingTop="6dp"
+                android:paddingRight="12dp"
+                android:paddingBottom="6dp"
+                android:text="⇄ ਨਾਲ-ਨਾਲ"
+                android:textColor="#F5C77E"
+                android:textSize="13.5sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </RelativeLayout>
+
+    <!-- 4. Bottom Single-Line Event Row -->
+    <LinearLayout
+        android:id="@+id/bottomEventRow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_alignParentBottom="true"
+        android:layout_marginTop="2dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/imgDiya"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_marginEnd="4dp"
+            android:layout_marginRight="4dp"
+            android:contentDescription="Diya"
+            android:src="@drawable/ic_diya" />
+
+        <TextView
+            android:id="@+id/txtClockEvent"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="੨੪ ਕੱਤਕ • ਕੱਤਕ ਵਦੀ ੧੫ • ੫੫੮ ਨਾਨਕਸ਼ਾਹੀ"
+            android:textColor="#FFFFFF"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- 3. Weather & Astronomical Info Row (Zero Overlapping Design) -->
+    <RelativeLayout
+        android:id="@+id/weatherAstroRow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_above="@id/bottomEventRow"
+        android:layout_marginTop="1dp"
+        android:layout_marginBottom="1dp"
+        android:background="@drawable/widget_desi_badge_bg"
+        android:paddingLeft="6dp"
+        android:paddingTop="2dp"
+        android:paddingRight="6dp"
+        android:paddingBottom="2dp">
+
+        <!-- Right Side: Sunrise/Sunset & Moonrise/Moonset -->
+        <LinearLayout
+            android:id="@+id/astroRightCol"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_alignParentEnd="true"
+            android:layout_alignParentRight="true"
+            android:layout_centerVertical="true"
+            android:gravity="end"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/txtSunTiming"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="☀️ 6:48 AM ▲ - 5:32 PM ▼"
+                android:textColor="#FFE082"
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/txtMoonTiming"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="🌙 7:45 AM ▲ - 5:16 PM ▼"
+                android:textColor="#B2EBF2"
+                android:textSize="9.5sp" />
+        </LinearLayout>
+
+        <!-- Left Side: Weather Temp & AQI (Safely bounded before astroRightCol) -->
+        <LinearLayout
+            android:id="@+id/weatherLeftCol"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_alignParentLeft="true"
+            android:layout_alignParentStart="true"
+            android:layout_toLeftOf="@id/astroRightCol"
+            android:layout_toStartOf="@id/astroRightCol"
+            android:layout_centerVertical="true"
+            android:layout_marginEnd="4dp"
+            android:layout_marginRight="4dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/txtWeatherTemp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="17°C ☀️ · ਲੁਧਿਆਣਾ (53%)"
+                android:textColor="#FFFFFF"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/txtWeatherAqi"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="AQI 124 (😐 ਮੱਧਮ) · PM2.5: 48"
+                android:textColor="#F5C77E"
+                android:textSize="10sp" />
+        </LinearLayout>
+    </RelativeLayout>
+
+    <!-- 2. Dual Clock Container -->
+    <LinearLayout
+        android:id="@+id/clockContainer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_above="@id/weatherAstroRow"
+        android:layout_below="@id/headerRow"
+        android:gravity="center"
+        android:orientation="horizontal">
+
+        <!-- Local Clock Group -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/txtLocalClockLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="1dp"
+                android:text="📍 ਲੋਕਲ ਸਮਾਂ"
+                android:textColor="#EBB060"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:orientation="horizontal">
+
+                <!-- Hour Card -->
+                <FrameLayout
+                    android:layout_width="44dp"
+                    android:layout_height="35dp">
+
+                    <ImageView
+                        android:id="@+id/bgLocalHours"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:src="@drawable/widget_clock_card_night_bg"
+                        android:importantForAccessibility="no" />
+
+                    <TextClock
+                        android:id="@+id/clockLocalHours"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:format12Hour="hh"
+                        android:format24Hour="hh"
+                        android:textColor="#FFF5EC"
+                        android:textSize="26sp"
+                        android:textStyle="bold" />
+                </FrameLayout>
+
+                <!-- Blinking Dots ViewFlipper for Local Clock -->
+                <ViewFlipper
+                    android:id="@+id/flipperLocalDots"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="3dp"
+                    android:layout_marginRight="3dp"
+                    android:autoStart="true"
+                    android:flipInterval="1000">
+
+                    <!-- Frame 1: Dots ON -->
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:orientation="vertical">
+
+                        <ImageView
+                            android:id="@+id/dotLocalTop"
+                            android:layout_width="3.5dp"
+                            android:layout_height="3.5dp"
+                            android:background="@drawable/yellow_dot"
+                            android:importantForAccessibility="no" />
+
+                        <ImageView
+                            android:id="@+id/dotLocalBottom"
+                            android:layout_width="3.5dp"
+                            android:layout_height="3.5dp"
+                            android:layout_marginTop="4dp"
+                            android:background="@drawable/yellow_dot"
+                            android:importantForAccessibility="no" />
+                    </LinearLayout>
+
+                    <!-- Frame 2: Dots OFF -->
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:orientation="vertical">
+
+                        <ImageView
+                            android:layout_width="3.5dp"
+                            android:layout_height="3.5dp"
+                            android:background="@android:color/transparent"
+                            android:importantForAccessibility="no" />
+
+                        <ImageView
+                            android:layout_width="3.5dp"
+                            android:layout_height="3.5dp"
+                            android:layout_marginTop="4dp"
+                            android:background="@android:color/transparent"
+                            android:importantForAccessibility="no" />
+                    </LinearLayout>
+                </ViewFlipper>
+
+                <!-- Minute Card -->
+                <FrameLayout
+                    android:layout_width="44dp"
+                    android:layout_height="35dp">
+
+                    <ImageView
+                        android:id="@+id/bgLocalMinutes"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:src="@drawable/widget_clock_card_night_bg"
+                        android:importantForAccessibility="no" />
+
+                    <TextClock
+                        android:id="@+id/clockLocalMinutes"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:format12Hour="mm"
+                        android:format24Hour="mm"
+                        android:textColor="#FFF5EC"
+                        android:textSize="26sp"
+                        android:textStyle="bold" />
+                </FrameLayout>
+
+                <!-- Day/Night (AM/PM) Card -->
+                <FrameLayout
+                    android:layout_width="28dp"
+                    android:layout_height="35dp"
+                    android:layout_marginLeft="3dp"
+                    android:layout_marginStart="3dp">
+
+                    <ImageView
+                        android:id="@+id/bgLocalAmPm"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:src="@drawable/widget_clock_card_night_bg"
+                        android:importantForAccessibility="no" />
+
+                    <TextView
+                        android:id="@+id/clockLocalAmPm"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:text="ਦਿਨ"
+                        android:textColor="#EBB060"
+                        android:textSize="11.5sp"
+                        android:textStyle="bold" />
+                </FrameLayout>
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Vertical Divider between dual clocks -->
+        <ImageView
+            android:layout_width="1dp"
+            android:layout_height="30dp"
+            android:layout_marginLeft="3dp"
+            android:layout_marginRight="3dp"
+            android:background="#4A2542"
+            android:importantForAccessibility="no" />
+
+        <!-- Secondary Clock Group -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/txtSecClockLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="1dp"
+                android:text="🇨🇦 ਕੈਨੇਡਾ"
+                android:textColor="#EBB060"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:orientation="horizontal">
+
+                <!-- Hour Card -->
+                <FrameLayout
+                    android:layout_width="44dp"
+                    android:layout_height="35dp">
+
+                    <ImageView
+                        android:id="@+id/bgSecHours"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:src="@drawable/widget_clock_card_night_bg"
+                        android:importantForAccessibility="no" />
+
+                    <TextClock
+                        android:id="@+id/clockSecHours"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:format12Hour="hh"
+                        android:format24Hour="hh"
+                        android:textColor="#FFF5EC"
+                        android:textSize="26sp"
+                        android:textStyle="bold" />
+                </FrameLayout>
+
+                <!-- Blinking Dots ViewFlipper for Secondary Clock -->
+                <ViewFlipper
+                    android:id="@+id/flipperSecDots"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="3dp"
+                    android:layout_marginRight="3dp"
+                    android:autoStart="true"
+                    android:flipInterval="1000">
+
+                    <!-- Frame 1: Dots ON -->
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:orientation="vertical">
+
+                        <ImageView
+                            android:id="@+id/dotSecTop"
+                            android:layout_width="3.5dp"
+                            android:layout_height="3.5dp"
+                            android:background="@drawable/yellow_dot"
+                            android:importantForAccessibility="no" />
+
+                        <ImageView
+                            android:id="@+id/dotSecBottom"
+                            android:layout_width="3.5dp"
+                            android:layout_height="3.5dp"
+                            android:layout_marginTop="4dp"
+                            android:background="@drawable/yellow_dot"
+                            android:importantForAccessibility="no" />
+                    </LinearLayout>
+
+                    <!-- Frame 2: Dots OFF -->
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:orientation="vertical">
+
+                        <ImageView
+                            android:layout_width="3.5dp"
+                            android:layout_height="3.5dp"
+                            android:background="@android:color/transparent"
+                            android:importantForAccessibility="no" />
+
+                        <ImageView
+                            android:layout_width="3.5dp"
+                            android:layout_height="3.5dp"
+                            android:layout_marginTop="4dp"
+                            android:background="@android:color/transparent"
+                            android:importantForAccessibility="no" />
+                    </LinearLayout>
+                </ViewFlipper>
+
+                <!-- Minute Card -->
+                <FrameLayout
+                    android:layout_width="44dp"
+                    android:layout_height="35dp">
+
+                    <ImageView
+                        android:id="@+id/bgSecMinutes"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:src="@drawable/widget_clock_card_night_bg"
+                        android:importantForAccessibility="no" />
+
+                    <TextClock
+                        android:id="@+id/clockSecMinutes"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:format12Hour="mm"
+                        android:format24Hour="mm"
+                        android:textColor="#FFF5EC"
+                        android:textSize="26sp"
+                        android:textStyle="bold" />
+                </FrameLayout>
+
+                <!-- Day/Night (AM/PM) Card -->
+                <FrameLayout
+                    android:layout_width="28dp"
+                    android:layout_height="35dp"
+                    android:layout_marginLeft="3dp"
+                    android:layout_marginStart="3dp">
+
+                    <ImageView
+                        android:id="@+id/bgSecAmPm"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:src="@drawable/widget_clock_card_night_bg"
+                        android:importantForAccessibility="no" />
+
+                    <TextView
+                        android:id="@+id/clockSecAmPm"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:text="ਰਾਤ"
+                        android:textColor="#EBB060"
+                        android:textSize="11.5sp"
+                        android:textStyle="bold" />
+                </FrameLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+</RelativeLayout>

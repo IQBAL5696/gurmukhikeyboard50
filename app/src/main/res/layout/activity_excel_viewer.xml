@@ -75,6 +75,17 @@
                     android:src="@drawable/ic_check"
                     app:tint="@android:color/white" />
 
+                <ImageButton
+                    android:id="@+id/btn_search_excel"
+                    android:layout_width="40dp"
+                    android:layout_height="44dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Search Excel"
+                    android:padding="9dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_search"
+                    app:tint="@android:color/white" />
+
                 <TextView
                     android:id="@+id/btn_toggle_theme"
                     android:layout_width="40dp"
@@ -116,6 +127,48 @@
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
+
+                <!-- 2nd Row Search Input Bar -->
+                <LinearLayout
+                    android:id="@+id/chip_search_bar"
+                    android:layout_width="wrap_content"
+                    android:layout_height="30dp"
+                    android:layout_marginEnd="8dp"
+                    android:background="@drawable/bg_chip_stat"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="8dp">
+
+                    <ImageView
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:src="@drawable/ic_search"
+                        app:tint="#38BDF8" />
+
+                    <EditText
+                        android:id="@+id/et_chip_search_input"
+                        android:layout_width="140dp"
+                        android:layout_height="match_parent"
+                        android:background="@null"
+                        android:hint="ਸਰਚ ਕਰੋ (Search)..."
+                        android:imeOptions="actionSearch"
+                        android:inputType="text"
+                        android:paddingHorizontal="6dp"
+                        android:singleLine="true"
+                        android:textColor="#FFFFFF"
+                        android:textColorHint="#94A3B8"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <ImageButton
+                        android:id="@+id/btn_chip_search_clear"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:src="@drawable/abc_ic_clear_material"
+                        android:visibility="gone"
+                        app:tint="#CBD5E1" />
+                </LinearLayout>
 
                 <TextView
                     android:id="@+id/chip_sum"

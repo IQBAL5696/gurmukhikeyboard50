@@ -18,6 +18,7 @@ import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.content.Intent
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.ImageView
@@ -85,9 +86,9 @@ class PdfViewerActivity : AppCompatActivity() {
             ColorMatrix(
                 floatArrayOf(
                     -1.0f,  0.0f,  0.0f, 0.0f, 255.0f,
-                     0.0f, -1.0f,  0.0f, 0.0f, 255.0f,
-                     0.0f,  0.0f, -1.0f, 0.0f, 255.0f,
-                     0.0f,  0.0f,  0.0f, 1.0f,   0.0f
+                    0.0f, -1.0f,  0.0f, 0.0f, 255.0f,
+                    0.0f,  0.0f, -1.0f, 0.0f, 255.0f,
+                    0.0f,  0.0f,  0.0f, 1.0f,   0.0f
                 )
             )
         )
@@ -116,12 +117,6 @@ class PdfViewerActivity : AppCompatActivity() {
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         supportActionBar?.title = fileName
         toolbar.setNavigationOnClickListener { finish() }
-
-        if (!initPdfRenderer()) {
-            Toast.makeText(this, "PDF ਫਾਈਲ ਨਹੀਂ ਖੁੱਲ੍ਹ ਸਕੀ", Toast.LENGTH_SHORT).show()
-            finish()
-            return
-        }
 
         rootLayout = findViewById(R.id.pdf_root_layout)
         recyclerView = findViewById(R.id.pdf_recycler_view)
@@ -166,7 +161,7 @@ class PdfViewerActivity : AppCompatActivity() {
                 currentSearchMatchIndex = -1
                 searchResultsBar.isVisible = false
                 bitmapCache.evictAll()
-                recyclerView.adapter?.notifyDataSetChanged()
+                if (::recyclerView.isInitialized) recyclerView.adapter?.notifyDataSetChanged()
             } else {
                 liveSearchJob = scope.launch {
                     delay(200)
@@ -197,12 +192,21 @@ class PdfViewerActivity : AppCompatActivity() {
         val layoutManager = LinearLayoutManager(this, LinearLayoutManager.VERTICAL, false)
         layoutManager.initialPrefetchItemCount = 2
         recyclerView.layoutManager = layoutManager
-        recyclerView.adapter = PdfPageAdapter()
         recyclerView.setItemViewCacheSize(3)
 
         recyclerView.onSingleTapListener = {
             toggleControlsVisibility()
         }
+
+        if (!initPdfRenderer()) {
+            if (!isPasswordProtectedPdf) {
+                Toast.makeText(this, "PDF ਫਾਈਲ ਨਹੀਂ ਖੁੱਲ੍ਹ ਸਕੀ", Toast.LENGTH_SHORT).show()
+                finish()
+            }
+            return
+        }
+
+        recyclerView.adapter = PdfPageAdapter()
 
         btnPrevPage.setOnClickListener {
             val current = layoutManager.findFirstVisibleItemPosition()
@@ -213,12 +217,16 @@ class PdfViewerActivity : AppCompatActivity() {
 
         btnNextPage.setOnClickListener {
             val current = layoutManager.findFirstVisibleItemPosition()
-            if (current < renderer.pageCount - 1) {
+            if (::renderer.isInitialized && current < renderer.pageCount - 1) {
                 recyclerView.scrollToPosition(current + 1)
             }
         }
 
-        seekBar.max = renderer.pageCount - 1
+        if (::renderer.isInitialized) {
+            seekBar.max = (renderer.pageCount - 1).coerceAtLeast(0)
+            updatePageIndicator(0)
+        }
+
         seekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
                 if (fromUser) {
@@ -229,8 +237,6 @@ class PdfViewerActivity : AppCompatActivity() {
             override fun onStartTrackingTouch(sb: SeekBar?) {}
             override fun onStopTrackingTouch(sb: SeekBar?) {}
         })
-
-        updatePageIndicator(0)
 
         recyclerView.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
@@ -244,7 +250,9 @@ class PdfViewerActivity : AppCompatActivity() {
             }
         })
 
-        resumeLastReadPage()
+        if (::renderer.isInitialized) {
+            resumeLastReadPage()
+        }
     }
 
     private var pdfBoxDocument: PDDocument? = null
@@ -256,6 +264,41 @@ class PdfViewerActivity : AppCompatActivity() {
             .replace("\u200C", "")
             .replace("\u200D", "")
             .lowercase(java.util.Locale.ROOT)
+    private fun copyContentUriToLocalFile(uri: Uri): File? {
+        return try {
+            val fileName = getFileNameFromUri(uri).ifBlank { "temp_document.pdf" }
+            val localFile = File(cacheDir, "opened_$fileName")
+            contentResolver.openInputStream(uri)?.use { input ->
+                localFile.outputStream().use { output ->
+                    input.copyTo(output)
+                }
+            }
+            if (localFile.exists() && localFile.length() > 0L) localFile else null
+        } catch (e: Exception) {
+            android.util.Log.e("PdfViewer", "Failed to copy content URI to local file: ${e.message}")
+            null
+        }
+    }
+
+    private fun getFileNameFromUri(uri: Uri): String {
+        return try {
+            var name = ""
+            if (uri.scheme == "content") {
+                contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val idx = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                        if (idx >= 0) name = cursor.getString(idx).orEmpty()
+                    }
+                }
+            }
+            if (name.isBlank()) {
+                name = uri.lastPathSegment?.substringAfterLast('/').orEmpty()
+            }
+            name.ifBlank { "document.pdf" }
+        } catch (_: Exception) {
+            "document.pdf"
+        }
+    }
 
     private fun loadPdfBoxDocument(): Boolean {
         return try {
@@ -264,10 +307,19 @@ class PdfViewerActivity : AppCompatActivity() {
                 if (pdfBoxDocument != null) return@synchronized true
                 pageTextCache.clear()
 
-                val document = if (filePath.startsWith("content://") || filePath.startsWith("file://")) {
-                    contentResolver.openInputStream(Uri.parse(filePath))?.use { input ->
-                        PDDocument.load(input)
+                val document = if (filePath.startsWith("content://")) {
+                    val uri = Uri.parse(filePath)
+                    try {
+                        contentResolver.openInputStream(uri)?.use { input ->
+                            PDDocument.load(input)
+                        }
+                    } catch (_: Exception) {
+                        val localFile = File(cacheDir, "opened_${getFileNameFromUri(uri)}")
+                        if (localFile.exists()) PDDocument.load(localFile) else null
                     }
+                } else if (filePath.startsWith("file://")) {
+                    val file = File(Uri.parse(filePath).path ?: "")
+                    if (file.exists()) PDDocument.load(file) else null
                 } else {
                     val file = File(filePath)
                     if (file.exists()) PDDocument.load(file) else null
@@ -276,30 +328,174 @@ class PdfViewerActivity : AppCompatActivity() {
                 document != null
             }
         } catch (e: Exception) {
-            android.util.Log.e("PdfViewer", "PDFBox load failed", e)
+            android.util.Log.e("PdfViewer", "PDFBox load failed: ${e.message}")
+            false
+        }
+    }
+
+    private var isPasswordProtectedPdf = false
+
+    private fun showPasswordDialog() {
+        isPasswordProtectedPdf = true
+        runOnUiThread {
+            val container = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(50, 20, 50, 10)
+            }
+
+            val input = EditText(this).apply {
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                hint = "ਪਾਸਵਰਡ ਭਰੋ (Enter Password)"
+                textSize = 16f
+                setPadding(20, 30, 20, 30)
+            }
+            container.addView(input)
+
+            val cbShowPassword = CheckBox(this).apply {
+                text = "ਪਾਸਵਰਡ ਦੇਖੋ (Show Password)"
+                textSize = 14f
+                setPadding(10, 10, 10, 10)
+                setOnCheckedChangeListener { _, isChecked ->
+                    if (isChecked) {
+                        input.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                    } else {
+                        input.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                    }
+                    input.setSelection(input.text.length)
+                }
+            }
+            container.addView(cbShowPassword)
+
+            androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("🔒 ਪਾਸਵਰਡ ਨਾਲ ਸੁਰੱਖਿਅਤ PDF (Protected PDF)")
+                .setMessage("ਇਹ ਬੈਂਕ ਸਟੇਟਮੈਂਟ / PDF ਫਾਈਲ ਪਾਸਵਰਡ ਨਾਲ ਸੁਰੱਖਿਅਤ ਹੈ। ਕਿਰਪਾ ਕਰਕੇ ਪਾਸਵਰਡ ਭਰੋ:")
+                .setView(container)
+                .setPositiveButton("ਓਪਨ ਕਰੋ (Open)") { _, _ ->
+                    val password = input.text.toString().trim()
+                    if (password.isNotEmpty()) {
+                        if (decryptAndLoadPasswordPdf(password)) {
+                            bitmapCache.evictAll()
+                            recyclerView.adapter = PdfPageAdapter()
+                            updatePageIndicator(0)
+                            seekBar.progress = 0
+                            seekBar.max = (renderer.pageCount - 1).coerceAtLeast(0)
+                            resumeLastReadPage()
+                            Toast.makeText(this, "📄 PDF ਸਫਲਤਾਪੂਰਵਕ ਖੁੱਲ੍ਹ ਗਈ ਹੈ!", Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(this, "❌ ਪਾਸਵਰਡ ਗਲਤ ਹੈ (Incorrect Password)", Toast.LENGTH_LONG).show()
+                            showPasswordDialog()
+                        }
+                    } else {
+                        Toast.makeText(this, "ਪਾਸਵਰਡ ਭਰਨਾ ਲਾਜ਼ਮੀ ਹੈ", Toast.LENGTH_SHORT).show()
+                        showPasswordDialog()
+                    }
+                }
+                .setNegativeButton("ਰੱਦ ਕਰੋ (Cancel)") { _, _ ->
+                    finish()
+                }
+                .setCancelable(false)
+                .show()
+        }
+    }
+
+    private fun decryptAndLoadPasswordPdf(password: String): Boolean {
+        return try {
+            PDFBoxResourceLoader.init(applicationContext)
+            val document = if (filePath.startsWith("content://")) {
+                val uri = Uri.parse(filePath)
+                contentResolver.openInputStream(uri)?.use { input ->
+                    PDDocument.load(input, password)
+                }
+            } else if (filePath.startsWith("file://")) {
+                val file = File(Uri.parse(filePath).path ?: "")
+                if (file.exists()) PDDocument.load(file, password) else null
+            } else {
+                val file = File(filePath)
+                if (file.exists()) PDDocument.load(file, password) else null
+            }
+
+            if (document != null) {
+                val decryptedFile = File(cacheDir, "decrypted_statement_" + System.currentTimeMillis() + ".pdf")
+                document.isAllSecurityToBeRemoved = true
+                document.save(decryptedFile)
+                document.close()
+
+                if (decryptedFile.exists() && decryptedFile.length() > 0L) {
+                    fileDescriptor = ParcelFileDescriptor.open(decryptedFile, ParcelFileDescriptor.MODE_READ_ONLY)
+                    renderer = PdfRenderer(fileDescriptor)
+                    return true
+                }
+            }
+            false
+        } catch (e: Exception) {
+            android.util.Log.e("PdfViewer", "Failed to decrypt PDF with password: ${e.message}")
             false
         }
     }
 
     private fun initPdfRenderer(): Boolean {
         return try {
-            val opened = if (filePath.startsWith("content://") || filePath.startsWith("file://")) {
+            isPasswordProtectedPdf = false
+            val fileToOpen: File? = if (filePath.startsWith("content://")) {
                 val uri = Uri.parse(filePath)
-                val pfd = contentResolver.openFileDescriptor(uri, "r") ?: return false
-                fileDescriptor = pfd
-                renderer = PdfRenderer(fileDescriptor)
-                true
+                try {
+                    val pfd = contentResolver.openFileDescriptor(uri, "r")
+                    if (pfd != null) {
+                        fileDescriptor = pfd
+                        try {
+                            renderer = PdfRenderer(fileDescriptor)
+                            return true
+                        } catch (renderEx: Exception) {
+                            pfd.close()
+                            val msg = (renderEx.message ?: "") + (renderEx.cause?.message ?: "")
+                            if (renderEx is SecurityException || msg.contains("password", ignoreCase = true) || msg.contains("encrypted", ignoreCase = true) || msg.contains("unlock", ignoreCase = true) || msg.contains("security", ignoreCase = true)) {
+                                isPasswordProtectedPdf = true
+                                showPasswordDialog()
+                                return false
+                            }
+                            copyContentUriToLocalFile(uri)
+                        }
+                    } else {
+                        copyContentUriToLocalFile(uri)
+                    }
+                } catch (e: Exception) {
+                    val msg = (e.message ?: "") + (e.cause?.message ?: "")
+                    if (e is SecurityException || msg.contains("password", ignoreCase = true) || msg.contains("encrypted", ignoreCase = true) || msg.contains("unlock", ignoreCase = true) || msg.contains("security", ignoreCase = true)) {
+                        isPasswordProtectedPdf = true
+                        showPasswordDialog()
+                        return false
+                    }
+                    copyContentUriToLocalFile(uri)
+                }
+            } else if (filePath.startsWith("file://")) {
+                val file = File(Uri.parse(filePath).path ?: "")
+                if (file.exists()) file else null
             } else {
                 val file = File(filePath)
-                if (!file.exists()) return false
-                fileDescriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
-                renderer = PdfRenderer(fileDescriptor)
-                true
+                if (file.exists()) file else null
             }
-            opened
-        } catch (e: Exception) {
-            e.printStackTrace()
+
+            if (fileToOpen != null && fileToOpen.exists() && fileToOpen.length() > 0L) {
+                fileDescriptor = ParcelFileDescriptor.open(fileToOpen, ParcelFileDescriptor.MODE_READ_ONLY)
+                renderer = PdfRenderer(fileDescriptor)
+                return true
+            }
             false
+        } catch (e: SecurityException) {
+            android.util.Log.w("PdfViewer", "PDF is password protected: ${e.message}")
+            isPasswordProtectedPdf = true
+            showPasswordDialog()
+            false
+        } catch (e: Exception) {
+            val msg = (e.message ?: "") + (e.cause?.message ?: "")
+            if (e is SecurityException || msg.contains("password", ignoreCase = true) || msg.contains("encrypted", ignoreCase = true) || msg.contains("unlock", ignoreCase = true) || msg.contains("security", ignoreCase = true)) {
+                isPasswordProtectedPdf = true
+                showPasswordDialog()
+                false
+            } else {
+                android.util.Log.e("PdfViewer", "initPdfRenderer failed: ${e.message}", e)
+                false
+            }
         }
     }
 
@@ -576,40 +772,93 @@ class PdfViewerActivity : AppCompatActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val intentData: Uri? = intent.data
+        filePath = intent.getStringExtra("pdf_path") ?: intentData?.toString() ?: ""
+        val fileName = intent.getStringExtra("pdf_name") ?: "PDF Viewer"
+        supportActionBar?.title = fileName
+
+        if (initPdfRenderer()) {
+            bitmapCache.evictAll()
+            recyclerView.adapter?.notifyDataSetChanged()
+            updatePageIndicator(0)
+            seekBar.progress = 0
+            seekBar.max = (renderer.pageCount - 1).coerceAtLeast(0)
+            resumeLastReadPage()
+        } else {
+            Toast.makeText(this, "PDF ਫਾਈਲ ਨਹੀਂ ਖੁੱਲ੍ਹ ਸਕੀ", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private fun createHomeScreenShortcut() {
         if (filePath.isEmpty()) {
             Toast.makeText(this, "ਫਾਈਲ ਦੀ ਜਾਣਕਾਰੀ ਨਹੀਂ ਮਿਲੀ", Toast.LENGTH_SHORT).show()
             return
         }
 
-        val fileObj = File(filePath)
-        val rawName = if (fileObj.exists()) fileObj.name else "PDF"
-        val cleanName = rawName.replace(".pdf", "").replace("_", " ").trim()
-        val shortcutId = "pdf_shortcut_${filePath.hashCode()}"
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val rawName = getFileNameFromUri(Uri.parse(filePath)).replace(".pdf", "", ignoreCase = true).replace("_", " ").trim()
+                val cleanName = rawName.ifBlank { "PDF Document" }
+                val safeFileName = "shortcut_" + System.currentTimeMillis() + ".pdf"
 
-        val shortcutIntent = Intent(this, PdfViewerActivity::class.java).apply {
-            action = Intent.ACTION_VIEW
-            putExtra("pdf_path", filePath)
-            putExtra("pdf_name", cleanName)
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
+                // Create permanent shortcut directory in filesDir (never cleared by Android cache cleaner)
+                val shortcutsDir = File(filesDir, "shortcuts")
+                if (!shortcutsDir.exists()) shortcutsDir.mkdirs()
+                val permanentFile = File(shortcutsDir, safeFileName)
 
-        val pinShortcutInfo = ShortcutInfoCompat.Builder(this, shortcutId)
-            .setShortLabel(cleanName)
-            .setLongLabel(cleanName)
-            .setIcon(IconCompat.createWithResource(this, R.drawable.ic_shortcut))
-            .setIntent(shortcutIntent)
-            .build()
+                var copied = false
+                if (filePath.startsWith("content://")) {
+                    contentResolver.openInputStream(Uri.parse(filePath))?.use { input ->
+                        permanentFile.outputStream().use { output ->
+                            input.copyTo(output)
+                        }
+                    }
+                    copied = permanentFile.exists() && permanentFile.length() > 0L
+                } else {
+                    val srcFile = File(filePath)
+                    if (srcFile.exists()) {
+                        srcFile.copyTo(permanentFile, overwrite = true)
+                        copied = permanentFile.exists() && permanentFile.length() > 0L
+                    }
+                }
 
-        if (ShortcutManagerCompat.isRequestPinShortcutSupported(this)) {
-            val pinnedSuccessfully = ShortcutManagerCompat.requestPinShortcut(this, pinShortcutInfo, null)
-            if (pinnedSuccessfully) {
-                Toast.makeText(this, "'$cleanName' ਹੋਮ ਸਕ੍ਰੀਨ 'ਤੇ ਸ਼ਾਰਟਕੱਟ ਬਣਾਇਆ ਗਿਆ", Toast.LENGTH_SHORT).show()
-            } else {
-                Toast.makeText(this, "ਹੋਮ ਸਕ੍ਰੀਨ 'ਤੇ ਸ਼ਾਰਟਕੱਟ ਬਣਾਉਣ ਦੀ ਬੇਨਤੀ ਭੇਜੀ ਗਈ", Toast.LENGTH_SHORT).show()
+                val finalPath = if (copied) permanentFile.absolutePath else filePath
+                val shortcutId = "pdf_shortcut_${finalPath.hashCode()}"
+
+                val shortcutIntent = Intent(this@PdfViewerActivity, PdfViewerActivity::class.java).apply {
+                    action = Intent.ACTION_VIEW
+                    putExtra("pdf_path", finalPath)
+                    putExtra("pdf_name", cleanName)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                }
+
+                withContext(Dispatchers.Main) {
+                    val pinShortcutInfo = ShortcutInfoCompat.Builder(this@PdfViewerActivity, shortcutId)
+                        .setShortLabel(cleanName)
+                        .setLongLabel(cleanName)
+                        .setIcon(IconCompat.createWithResource(this@PdfViewerActivity, R.drawable.ic_shortcut))
+                        .setIntent(shortcutIntent)
+                        .build()
+
+                    if (ShortcutManagerCompat.isRequestPinShortcutSupported(this@PdfViewerActivity)) {
+                        val pinnedSuccessfully = ShortcutManagerCompat.requestPinShortcut(this@PdfViewerActivity, pinShortcutInfo, null)
+                        if (pinnedSuccessfully) {
+                            Toast.makeText(this@PdfViewerActivity, "'$cleanName' ਹੋਮ ਸਕ੍ਰੀਨ 'ਤੇ ਸ਼ਾਰਟਕੱਟ ਬਣਾਇਆ ਗਿਆ", Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(this@PdfViewerActivity, "ਹੋਮ ਸਕ੍ਰੀਨ 'ਤੇ ਸ਼ਾਰਟਕੱਟ ਬਣਾਉਣ ਦੀ ਬੇਨਤੀ ਭੇਜੀ ਗਈ", Toast.LENGTH_SHORT).show()
+                        }
+                    } else {
+                        Toast.makeText(this@PdfViewerActivity, "ਤੁਹਾਡੇ ਫੋਨ ਦੀ ਹੋਮ ਸਕ੍ਰੀਨ 'ਤੇ ਸ਼ਾਰਟਕੱਟ ਸਪੋਰਟ ਉਪਲਬਧ ਨਹੀਂ ਹੈ", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(this@PdfViewerActivity, "ਸ਼ਾਰਟਕੱਟ ਬਣਾਉਣ ਵਿੱਚ ਗਲਤੀ: ${e.message}", Toast.LENGTH_SHORT).show()
+                }
             }
-        } else {
-            Toast.makeText(this, "ਤੁਹਾਡੇ ਫੋਨ ਦੀ ਹੋਮ ਸਕ੍ਰੀਨ 'ਤੇ ਸ਼ਾਰਟਕੱਟ ਸਪੋਰਟ ਉਪਲਬਧ ਨਹੀਂ ਹੈ", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -761,39 +1010,42 @@ class PdfViewerActivity : AppCompatActivity() {
         }
     }
 
+
     @Synchronized
     private fun renderPage(index: Int): Bitmap? {
         return try {
             val page = renderer.openPage(index)
             val screenWidth = resources.displayMetrics.widthPixels
+            val pageRatio = page.width.toFloat() / page.height.toFloat()
+            val isSingleSheet = renderer.pageCount == 1 || pageRatio > 1.3f
 
-            val width = (screenWidth * 1.2).toInt()
-            val height = (width * page.height) / page.width
+            val bitmap = if (isSingleSheet) {
+                renderSingleSheetPdf(page, pageRatio, screenWidth)
+            } else {
+                renderMultiPageDoc(page, pageRatio, screenWidth)
+            }
 
-            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-            bitmap.eraseColor(Color.WHITE)
-            page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
             page.close()
 
-            // Draw exact word text highlighter marker ONLY over the searched word/number
-            if (activeSearchQuery.isNotEmpty() && searchMatchingPages.contains(index)) {
-                val canvas = Canvas(bitmap)
+            // Draw exact word text highlighter marker over searched words/numbers
+            if (activeSearchQuery.isNotEmpty() && bitmap != null) {
+                val highlightCanvas = Canvas(bitmap)
 
                 val highlightMarkerPaint = Paint().apply {
-                    color = Color.parseColor("#99FFEA00") // Translucent Yellow Text Highlighter
+                    color = Color.parseColor("#77FFEA00") // Single Soft Light Translucent Yellow Highlighter (45% Opacity)
                     style = Paint.Style.FILL
                 }
 
                 val wordRects = searchPdfPage(
                     index,
                     activeSearchQuery,
-                    width.toFloat(),
-                    height.toFloat()
+                    bitmap.width.toFloat(),
+                    bitmap.height.toFloat()
                 )
 
                 if (wordRects.isNotEmpty()) {
                     for (rect in wordRects) {
-                        canvas.drawRect(rect, highlightMarkerPaint)
+                        highlightCanvas.drawRect(rect, highlightMarkerPaint)
                     }
                 }
             }
@@ -803,6 +1055,41 @@ class PdfViewerActivity : AppCompatActivity() {
             android.util.Log.e("PdfViewer", "Error rendering page $index: ${e.message}")
             null
         }
+    }
+
+    // --- DEDICATED CODE PATH 1: Single Sheet / Wide Excel PDF ---
+    private fun renderSingleSheetPdf(page: PdfRenderer.Page, pageRatio: Float, screenWidth: Int): Bitmap {
+        var targetWidth = if (pageRatio > 7.3f) {
+            maxOf((screenWidth * 7.0f).toInt(), 7000)
+        } else {
+            maxOf((screenWidth * 4.5f).toInt(), 4500)
+        }
+        val targetHeight = (targetWidth / pageRatio).toInt().coerceIn(300, 8192)
+
+        val width = targetWidth
+        val height = (targetWidth / pageRatio).toInt().coerceAtLeast(200)
+
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(Color.WHITE)
+
+        val canvas = Canvas(bitmap)
+        canvas.drawFilter = android.graphics.PaintFlagsDrawFilter(0, Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+        return bitmap
+    }
+
+    // --- DEDICATED CODE PATH 2: Normal Multi-Page PDF Document (Zero Buffering) ---
+    private fun renderMultiPageDoc(page: PdfRenderer.Page, pageRatio: Float, screenWidth: Int): Bitmap {
+        val width = maxOf((screenWidth * 1.15f).toInt(), 1080)
+        val height = (width / pageRatio).toInt().coerceAtLeast(100)
+
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(Color.WHITE)
+
+        val canvas = Canvas(bitmap)
+        canvas.drawFilter = android.graphics.PaintFlagsDrawFilter(0, Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+        return bitmap
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -834,6 +1121,15 @@ class PdfViewerActivity : AppCompatActivity() {
             return ViewHolder(view)
         }
 
+
+        private fun applyBitmapToImageView(imageView: ImageView, bitmap: Bitmap) {
+            if (bitmap.width > 2048 || bitmap.height > 2048) {
+                imageView.setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+            } else {
+                imageView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+            }
+            imageView.setImageBitmap(bitmap)
+        }
         override fun onBindViewHolder(holder: ViewHolder, position: Int) {
             holder.job?.cancel()
 
@@ -842,6 +1138,13 @@ class PdfViewerActivity : AppCompatActivity() {
             holder.containerView.setBackgroundColor(pageBgColor)
             holder.imageView.setBackgroundColor(pageBgColor)
             holder.imageView.colorFilter = if (isNightMode) invertColorFilter else null
+
+            if (renderer.pageCount == 1) {
+                val parentHeight = if (recyclerView.height > 0) recyclerView.height else (resources.displayMetrics.heightPixels - 200)
+                holder.containerView.minimumHeight = parentHeight
+            } else {
+                holder.containerView.minimumHeight = 0
+            }
 
             val cachedBitmap = bitmapCache.get(position)
             if (cachedBitmap != null) {
@@ -863,7 +1166,6 @@ class PdfViewerActivity : AppCompatActivity() {
                 }
             }
         }
-
         override fun getItemCount(): Int = renderer.pageCount
 
         inner class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {

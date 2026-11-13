@@ -32,7 +32,7 @@
             android:title="Sound Volume (ਆਵਾਜ਼ ਦਾ ਪੱਧਰ)"
             android:max="100"
             app:min="1"
-            android:defaultValue="1"
+            android:defaultValue="50"
             app:showSeekBarValue="true"
             android:dependency="sound_on_keypress" />
 

@@ -1,0 +1,37 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="36dp"
+    android:height="36dp"
+    android:viewportWidth="36"
+    android:viewportHeight="36">
+
+    <!-- Flame outer aura -->
+    <path
+        android:fillColor="#FFA726"
+        android:fillAlpha="0.3"
+        android:pathData="M18,3 C14,8 14,14 18,17 C22,14 22,8 18,3 Z"/>
+
+    <!-- Main Flame -->
+    <path
+        android:fillColor="#FFB300"
+        android:pathData="M18,5 C15.5,9.5 15.5,13.5 18,16 C20.5,13.5 20.5,9.5 18,5 Z"/>
+
+    <!-- Inner Flame Core -->
+    <path
+        android:fillColor="#FFF59D"
+        android:pathData="M18,9 C16.8,11.5 16.8,13.8 18,15.5 C19.2,13.8 19.2,11.5 18,9 Z"/>
+
+    <!-- Diya Bowl Base -->
+    <path
+        android:fillColor="#FB8C00"
+        android:pathData="M7,18 C7,25 12,28 18,28 C24,28 29,25 29,18 C25,20 20,21 18,21 C16,21 11,20 7,18 Z"/>
+
+    <!-- Diya Bowl Rim -->
+    <path
+        android:fillColor="#FFE082"
+        android:pathData="M6,17.5 C11,19.5 16,20.5 18,20.5 C20,20.5 25,19.5 30,17.5 C30,18.5 28,20 28,20 C23,21.5 19,22 18,22 C17,22 13,21.5 8,20 C8,20 6,18.5 6,17.5 Z"/>
+
+    <!-- Diya Stand -->
+    <path
+        android:fillColor="#F57C00"
+        android:pathData="M14,28 L22,28 L24,31 L12,31 Z"/>
+</vector>

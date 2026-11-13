@@ -50,10 +50,14 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:hint="ਇੱਥੇ ਲਿਖ ਕੇ ਸੈਟਿੰਗ ਚੈੱਕ ਕਰੋ (Test Here)"
-                android:background="@android:drawable/editbox_background"
+                android:textColor="#000000"
+                android:textColorHint="#555555"
+                android:background="#FFFFFF"
                 android:padding="12dp"
+                android:textStyle="bold"
+                android:textSize="18sp"
                 android:inputType="textMultiLine"
-                android:minLines="1" />
+                android:minLines="2" />
         </LinearLayout>
     </androidx.cardview.widget.CardView>
 

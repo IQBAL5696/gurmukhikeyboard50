@@ -110,32 +110,26 @@
         <item>Raavi (System Default)</item>
         <item>Raavi Bold (ਪੰਜਾਬੀ ਬੋਲਡ)</item>
         <item>Noto Serif Gurmukhi (Modern)</item>
-        <item>Gurbani Akhar (Standard)</item>
-        <item>Web Akhar Thick (Bold)</item>
-        <item>Web Akhar Slim</item>
-        <item>Gurmukhi Lys (Classic)</item>
-        <item>Web Lipi Heavy</item>
+        <item>Akhar Gurbani (ਅੱਖਰ ਗੁਰਬਾਣੀ)</item>
+        <item>Web Akhar Thick (ਬੋਲਡ ਅੱਖਰ)</item>
+        <item>Gurmukhi Lys (ਕਲਾਸਿਕ)</item>
+        <item>Web Lipi Heavy (ਲਿਪੀ ਹੈਵੀ)</item>
         <item>Asees (ਅਸੀਸ)</item>
         <item>Sukhmani (ਸੁਖਮਨੀ)</item>
-        <item>Gurbani WT (Standard)</item>
-        <item>Anmol Lipi (Standard)</item>
-        <item>Anmol Lipi (Compact)</item>
+        <item>Anmol Lipi (ਅਨਮੋਲ ਲਿਪੀ)</item>
+        <item>Anmol Lipi K</item>
+        <item>Anmol Lipi L</item>
+        <item>Amr Lipi (ਅੰਮ੍ਰਿਤ ਲਿਪੀ)</item>
+        <item>Amr Lipi Small</item>
         <item>Amr Lipi Light</item>
         <item>Amr Lipi Heavy</item>
-        <item>Prabhki (Elegance)</item>
-        <item>Joy Punjabi (Stylized)</item>
-        <item>Bulara (Bold)</item>
-        <item>Lanma Slim</item>
-        <item>Lanma Bold</item>
-        <item>Raajaa Light</item>
-        <item>Raajaa Stylish</item>
-        <item>Raajaa Ultra Bold</item>
-        <item>Magaz Light</item>
-        <item>Magaz Medium</item>
-        <item>Magaz Bold</item>
-        <item>Karmic Thin</item>
-        <item>Karmic Medium</item>
-        <item>Karmic Bold</item>
+        <item>Prabhki (ਪ੍ਰਭਕੀ)</item>
+        <item>Gurakhar (ਗੁਰ-ਅੱਖਰ)</item>
+        <item>Gurakhar Thick</item>
+        <item>Punjabi Modern 10</item>
+        <item>Punjabi Modern 20</item>
+        <item>Punjabi Modern 30</item>
+        <item>Punjabi Modern 40</item>
     </string-array>
 
     <string-array name="font_values">
@@ -144,30 +138,24 @@
         <item>NotoSerifGurmukhi-Regular.ttf</item>
         <item>AKHAR.ttf.TTF</item>
         <item>WebAkharThick.ttf</item>
-        <item>webakharslim.ttf</item>
         <item>GurmukhiLys 020 Normal.ttf</item>
         <item>WebLipiHeavy.ttf</item>
         <item>ASEES.TTF</item>
         <item>Sukhmani.ttf</item>
-        <item>gurbaniwt.ttf</item>
+        <item>Anmol_.ttf</item>
+        <item>anmol_k.ttf</item>
+        <item>anmol_l.ttf</item>
         <item>AMRLIPI.TTF</item>
         <item>AMRLIP_S.TTF</item>
         <item>AMRLIP_L.TTF</item>
         <item>AMR_HEAV.TTF</item>
         <item>Prabhki.ttf</item>
+        <item>GURAKHAR.TTF</item>
+        <item>GUAK_TH.TTF</item>
+        <item>MFPUN010.TTF</item>
+        <item>MFPUN020.TTF</item>
+        <item>MFPUN030.TTF</item>
         <item>MFPUN040.TTF</item>
-        <item>bulara_5.ttf</item>
-        <item>lanma_s3.ttf</item>
-        <item>lanma_s5.ttf</item>
-        <item>raajaa_1.ttf</item>
-        <item>raajaa_5.ttf</item>
-        <item>raajaa_9.ttf</item>
-        <item>magaz__1.ttf</item>
-        <item>magaz__5.ttf</item>
-        <item>magaz__9.ttf</item>
-        <item>karmic_1.ttf</item>
-        <item>karmic_5.ttf</item>
-        <item>karmic_9.ttf</item>
     </string-array>
 
     <!-- One-Handed & Split Mode Arrays -->
@@ -203,28 +191,72 @@
 
     <!-- Timezone Arrays for Widget -->
     <string-array name="timezone_entries">
-        <item>Ottawa, Canada (EST)</item>
-        <item>Calgary, Canada (MST)</item>
-        <item>Vancouver, Canada (PST)</item>
-        <item>London, UK (GMT)</item>
-        <item>New York, USA (EST)</item>
-        <item>California, USA (PST)</item>
+        <item>Ottawa / Toronto, Canada (EST)</item>
+        <item>Edmonton / Calgary, Canada (MST)</item>
+        <item>Vancouver / Surrey, Canada (PST)</item>
+        <item>Winnipeg, Canada (CST)</item>
+        <item>Halifax, Canada (AST)</item>
+        <item>London / UK (GMT/BST)</item>
+        <item>Birmingham, UK (GMT/BST)</item>
+        <item>New York / East, USA (EST)</item>
+        <item>California / Yuba City, USA (PST)</item>
+        <item>Chicago / Texas, USA (CST)</item>
+        <item>Amritsar / India / Punjab (IST)</item>
+        <item>Dubai / UAE (GST)</item>
         <item>Sydney, Australia (AEST)</item>
-        <item>Dubai, UAE (GST)</item>
+        <item>Melbourne, Australia (AEST)</item>
+        <item>Perth, Australia (AWST)</item>
+        <item>Auckland, New Zealand (NZST)</item>
+        <item>Rome, Italy (CET)</item>
+        <item>Berlin, Germany (CET)</item>
+        <item>Paris, France (CET)</item>
+        <item>Athens, Greece (EET)</item>
+        <item>Madrid, Spain (CET)</item>
+        <item>Lisbon, Portugal (WET)</item>
         <item>Singapore (SGT)</item>
+        <item>Kuala Lumpur, Malaysia (MYT)</item>
+        <item>Bangkok, Thailand (ICT)</item>
         <item>Hong Kong (HKT)</item>
+        <item>Manila, Philippines (PHT)</item>
+        <item>Tokyo, Japan (JST)</item>
+        <item>Doha, Qatar (AST)</item>
+        <item>Muscat, Oman (GST)</item>
+        <item>Kuwait City, Kuwait (AST)</item>
+        <item>Riyadh, Saudi Arabia (AST)</item>
     </string-array>
 
     <string-array name="timezone_values">
         <item>America/Toronto</item>
         <item>America/Edmonton</item>
         <item>America/Vancouver</item>
+        <item>America/Winnipeg</item>
+        <item>America/Halifax</item>
+        <item>Europe/London</item>
         <item>Europe/London</item>
         <item>America/New_York</item>
         <item>America/Los_Angeles</item>
-        <item>Australia/Sydney</item>
+        <item>America/Chicago</item>
+        <item>Asia/Kolkata</item>
         <item>Asia/Dubai</item>
+        <item>Australia/Sydney</item>
+        <item>Australia/Melbourne</item>
+        <item>Australia/Perth</item>
+        <item>Pacific/Auckland</item>
+        <item>Europe/Rome</item>
+        <item>Europe/Berlin</item>
+        <item>Europe/Paris</item>
+        <item>Europe/Athens</item>
+        <item>Europe/Madrid</item>
+        <item>Europe/Lisbon</item>
         <item>Asia/Singapore</item>
+        <item>Asia/Kuala_Lumpur</item>
+        <item>Asia/Bangkok</item>
         <item>Asia/Hong_Kong</item>
+        <item>Asia/Manila</item>
+        <item>Asia/Tokyo</item>
+        <item>Asia/Qatar</item>
+        <item>Asia/Muscat</item>
+        <item>Asia/Kuwait</item>
+        <item>Asia/Riyadh</item>
     </string-array>
 </resources>

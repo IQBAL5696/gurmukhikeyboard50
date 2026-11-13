@@ -341,6 +341,11 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
 
         applyPanelTheme()
 
+        // Pre-warm local Gurbani search index in background for instant search response
+        uiScope.launch(Dispatchers.IO) {
+            GurbaniSearchHelper.loadAllLocalGurbaniLines(context)
+        }
+
         themeBtn?.setOnClickListener {
             showNitnemSettingsDialog(nitnemView)
         }
@@ -352,10 +357,10 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
         closeBtn?.setOnClickListener { stopMusic(); onDismiss() }
 
         val defaultList = mutableListOf(
-            BaniItem("🔊 ਜਪੁਜੀ ਸਾਹਿਬ (ਆਵਾਜ਼ ਨਾਲ)", "japji_sahib"),  BaniItem("🔊 ਜਾਪੁ ਸਾਹਿਬ (ਆਵਾਜ਼ ਨਾਲ)", "jap_sahib"),BaniItem("🔊 ਤ੍ਵ ਪ੍ਰਸਾਦਿ ਸਵੱਯੇ (ਆਵਾਜ਼ ਨਾਲ)","swaye"), BaniItem("🔊 ਚੌਪਈ ਸਾਹਿਬ (ਆਵਾਜ਼ ਨਾਲ)", "chaupai"),
-            BaniItem("🔊 ਅਨੰਦ ਸਾਹਿਬ (ਆਵਾਜ਼ ਨਾਲ)", "anand_sahib"), BaniItem("🔊 ਆਸਾ ਦੀ ਵਾਰ (ਆਵਾਜ਼ ਨਾਲ)", "asa-di-var"), BaniItem("ਬਾਰਹ ਮਾਹਾ", "barah-maha"),
-            BaniItem("🔊 ਰਹਿਰਾਸ ਸਾਹਿਬ (ਆਵਾਜ਼ ਨਾਲ)", "rehras_sahib"), BaniItem("🔊 ਸੋਹਿਲਾ ਸਾਹਿਬ (ਆਵਾਜ਼ ਨਾਲ)", "sohila_sahib"), BaniItem("🔊 ਆਰਤੀ (ਆਵਾਜ਼ ਨਾਲ)", "aarti"),
-            BaniItem("🔊 ਸੁਖਮਨੀ ਸਾਹਿਬ (ਆਵਾਜ਼ ਨਾਲ)", "sukhmani_sahib"), BaniItem("🔊 ਦੁਖ ਭੰਜਨੀ ਸਾਹਿਬ (ਆਵਾਜ਼ ਨਾਲ)", "dukh-bhanjani-sahib"),
+            BaniItem("ਜਪੁਜੀ ਸਾਹਿਬ", "japji_sahib"),  BaniItem("ਜਾਪੁ ਸਾਹਿਬ", "jap_sahib"),BaniItem("ਤ੍ਵ ਪ੍ਰਸਾਦਿ ਸਵੱਯੇ","swaye"), BaniItem("ਚੌਪਈ ਸਾਹਿਬ", "chaupai"),
+            BaniItem("ਅਨੰਦ ਸਾਹਿਬ", "anand_sahib"), BaniItem("ਆਸਾ ਦੀ ਵਾਰ", "asa-di-var"), BaniItem("ਬਾਰਹ ਮਾਹਾ", "barah-maha"),
+            BaniItem("ਰਹਿਰਾਸ ਸਾਹਿਬ", "rehras_sahib"), BaniItem("ਸੋਹਿਲਾ ਸਾਹਿਬ", "sohila_sahib"), BaniItem("ਆਰਤੀ", "aarti"),
+            BaniItem("ਸੁਖਮਨੀ ਸਾਹਿਬ", "sukhmani_sahib"), BaniItem("ਦੁਖ ਭੰਜਨੀ ਸਾਹਿਬ", "dukh-bhanjani-sahib"),
             BaniItem("ਸਲੋਕ ਮਃ ੯", "salok-m-9"), BaniItem("ਸ਼ਬਦ ਪਾ ੧੦", "shabad-p-10"),
             BaniItem("ਰਖਿਆ ਦੇ ਸ਼ਬਦ", "rakhya-de-shabad"), BaniItem("ਅਰਦਾਸ", "ardas"), BaniItem("ਅਕਾਲ ਉਸਤਤਿ", "akal-ustat"),   BaniItem("ਸਵੱਯੇ (ਦੀਨਨ ਕੀ)", "savaiye-deenan"),
             BaniItem("ਵਾਰਾਂ ਭਾਈ ਗੁਰਦਾਸ ਜੀ", "vaara_bhai_gurdas"),
@@ -1527,6 +1532,8 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
         preFetchedLines: List<String>? = null,
         prevShabadId: String? = null,
         nextShabadId: String? = null,
+        targetHighlightLine: String? = null,
+        searchQuery: String? = null,
         anchorView: View?
     ) {
         try {
@@ -1587,268 +1594,7 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
             headerLayout.addView(centerTv)
             root.addView(headerLayout)
 
-            val audioUrl = getAudioUrlForBani(folderName)
-            if (audioUrl != null) {
-                val audioBarContainer = LinearLayout(context).apply {
-                    orientation = LinearLayout.VERTICAL
-                    val gd = GradientDrawable().apply {
-                        setColor(if (isDarkMode) Color.parseColor("#1E272C") else Color.parseColor("#E0F2F1"))
-                        setStroke(1.toPx(), if (isDarkMode) Color.parseColor("#37474F") else Color.parseColor("#80CBC4"))
-                        cornerRadius = 12.toPx().toFloat()
-                    }
-                    background = gd
-                    setPadding(10.toPx(), 6.toPx(), 10.toPx(), 6.toPx())
-                    layoutParams = LinearLayout.LayoutParams(-1, -2).apply {
-                        setMargins(12.toPx(), 8.toPx(), 12.toPx(), 4.toPx())
-                    }
-                }
 
-                val horizAudioScroll = HorizontalScrollView(context).apply {
-                    layoutParams = LinearLayout.LayoutParams(-1, -2)
-                    isHorizontalScrollBarEnabled = false
-                    isFillViewport = true
-                }
-
-                val topRow = LinearLayout(context).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    layoutParams = FrameLayout.LayoutParams(-2, -2)
-                }
-
-                val tvAudioStatus = TextView(context).apply {
-                    text = "00:00 / 00:00"
-                    setTextColor(if (isDarkMode) Color.parseColor("#FFD54F") else Color.parseColor("#00695C"))
-                    textSize = 12f
-                    setTypeface(null, Typeface.BOLD)
-                    gravity = Gravity.CENTER_VERTICAL
-                    layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginStart = 8.toPx() }
-                }
-
-                var isLoudnessBoostEnabled = nitnemPrefs.getBoolean("audio_boost_enabled", true)
-                var audioSpeed = nitnemPrefs.getFloat("audio_playback_speed", 1.0f)
-                val speeds = listOf(1.0f, 1.25f, 1.5f, 1.75f, 2.0f)
-
-                fun formatSpeedText(speed: Float): String = "${speed}x"
-
-                val btnPlayAudio = Button(context).apply {
-                    text = "▶"
-                    setBackgroundResource(R.drawable.rounded_button_bg)
-                    backgroundTintList = ColorStateList.valueOf(Color.parseColor("#0288D1"))
-                    setTextColor(Color.WHITE)
-                    textSize = 10f
-                    setAllCaps(false)
-                    setPadding(3.toPx(), 0, 3.toPx(), 0)
-                    layoutParams = LinearLayout.LayoutParams(-2, 26.toPx()).apply { marginEnd = 2.toPx() }
-                }
-
-                val btnBoostAudio = Button(context).apply {
-                    text = if (isLoudnessBoostEnabled) "2x" else "1x"
-                    setBackgroundResource(R.drawable.rounded_button_bg)
-                    backgroundTintList = ColorStateList.valueOf(if (isLoudnessBoostEnabled) Color.parseColor("#2E7D32") else Color.parseColor("#757575"))
-                    setTextColor(Color.WHITE)
-                    textSize = 9.5f
-                    setAllCaps(false)
-                    setPadding(3.toPx(), 0, 3.toPx(), 0)
-                    layoutParams = LinearLayout.LayoutParams(-2, 26.toPx()).apply { marginEnd = 2.toPx() }
-                    setOnClickListener {
-                        isLoudnessBoostEnabled = !isLoudnessBoostEnabled
-                        nitnemPrefs.edit().putBoolean("audio_boost_enabled", isLoudnessBoostEnabled).apply()
-                        text = if (isLoudnessBoostEnabled) "2x" else "1x"
-                        backgroundTintList = ColorStateList.valueOf(if (isLoudnessBoostEnabled) Color.parseColor("#2E7D32") else Color.parseColor("#757575"))
-                        try {
-                            loudnessEnhancer?.setTargetGain(if (isLoudnessBoostEnabled) 1200 else 0)
-                            loudnessEnhancer?.enabled = isLoudnessBoostEnabled
-                        } catch (e: Exception) {
-                            Log.e("NitnemEngine", "Error updating LoudnessEnhancer gain", e)
-                        }
-                    }
-                }
-
-                val btnSpeedAudio = Button(context).apply {
-                    text = formatSpeedText(audioSpeed)
-                    setBackgroundResource(R.drawable.rounded_button_bg)
-                    backgroundTintList = ColorStateList.valueOf(if (audioSpeed > 1.0f) Color.parseColor("#673AB7") else Color.parseColor("#607D8B"))
-                    setTextColor(Color.WHITE)
-                    textSize = 9.5f
-                    setAllCaps(false)
-                    setPadding(3.toPx(), 0, 3.toPx(), 0)
-                    layoutParams = LinearLayout.LayoutParams(-2, 26.toPx()).apply { marginEnd = 2.toPx() }
-                    setOnClickListener {
-                        val currentIdx = speeds.indexOf(audioSpeed)
-                        val nextIdx = if (currentIdx == -1 || currentIdx >= speeds.size - 1) 0 else currentIdx + 1
-                        audioSpeed = speeds[nextIdx]
-                        nitnemPrefs.edit().putFloat("audio_playback_speed", audioSpeed).apply()
-                        text = formatSpeedText(audioSpeed)
-                        backgroundTintList = ColorStateList.valueOf(if (audioSpeed > 1.0f) Color.parseColor("#673AB7") else Color.parseColor("#607D8B"))
-
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && mediaPlayer != null && isAudioPlaying) {
-                            try {
-                                val params = mediaPlayer!!.playbackParams
-                                params.speed = audioSpeed
-                                mediaPlayer!!.playbackParams = params
-                            } catch (e: Exception) {
-                                Log.e("NitnemEngine", "Error setting audio speed", e)
-                            }
-                        }
-                    }
-                }
-
-                val btnStopAudio = Button(context).apply {
-                    text = "⏹"
-                    setBackgroundResource(R.drawable.rounded_button_bg)
-                    backgroundTintList = ColorStateList.valueOf(Color.parseColor("#D32F2F"))
-                    setTextColor(Color.WHITE)
-                    textSize = 10f
-                    setAllCaps(false)
-                    setPadding(3.toPx(), 0, 3.toPx(), 0)
-                    layoutParams = LinearLayout.LayoutParams(-2, 26.toPx()).apply { marginEnd = 2.toPx() }
-                }
-
-                topRow.addView(btnPlayAudio)
-                topRow.addView(btnBoostAudio)
-                topRow.addView(btnSpeedAudio)
-                topRow.addView(btnStopAudio)
-                topRow.addView(tvAudioStatus)
-
-                horizAudioScroll.addView(topRow)
-
-                val seekBarAudio = SeekBar(context).apply {
-                    layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = 4.toPx() }
-                    max = 100
-                    progress = 0
-                }
-
-                audioBarContainer.addView(horizAudioScroll)
-                audioBarContainer.addView(seekBarAudio)
-                root.addView(audioBarContainer)
-
-                btnPlayAudio.setOnClickListener {
-                    if (isAudioPlaying) {
-                        try {
-                            mediaPlayer?.pause()
-                        } catch (e: Exception) { Log.e("NitnemEngine", "Pause error", e) }
-                        isAudioPlaying = false
-                        audioProgressJob?.cancel()
-                        btnPlayAudio.text = "▶"
-                        tvAudioStatus.text = "ਰੋਕੀ ਗਈ"
-                    } else {
-                        if (mediaPlayer == null) {
-                            tvAudioStatus.text = "ਲੋਡ ਹੋ ਰਹੀ ਹੈ..."
-                            btnPlayAudio.isEnabled = false
-                            uiScope.launch(Dispatchers.IO) {
-                                try {
-                                    val mp = MediaPlayer().apply {
-                                        setAudioAttributes(
-                                            AudioAttributes.Builder()
-                                                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                                                .setUsage(AudioAttributes.USAGE_MEDIA)
-                                                .build()
-                                        )
-                                        if (hasAssetAudio(folderName)) {
-                                            val afd = context.assets.openFd("audio/${folderName}.mp3")
-                                            setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
-                                            afd.close()
-                                        } else {
-                                            val localFile = getLocalAudioFile(folderName ?: "")
-                                            val playUri = if (localFile.exists() && localFile.length() > 0) Uri.fromFile(localFile) else Uri.parse(audioUrl)
-                                            setDataSource(context, playUri)
-                                        }
-                                        setOnPreparedListener { preparedMp ->
-                                            uiScope.launch(Dispatchers.Main) {
-                                                btnPlayAudio.isEnabled = true
-                                                try {
-                                                    preparedMp.setVolume(1.0f, 1.0f)
-                                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
-                                                        try {
-                                                            loudnessEnhancer?.release()
-                                                            val le = android.media.audiofx.LoudnessEnhancer(preparedMp.audioSessionId)
-                                                            le.setTargetGain(if (isLoudnessBoostEnabled) 1200 else 0)
-                                                            le.enabled = isLoudnessBoostEnabled
-                                                            loudnessEnhancer = le
-                                                        } catch (e: Exception) {
-                                                            Log.e("NitnemEngine", "LoudnessEnhancer error", e)
-                                                        }
-                                                    }
-                                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                                                        try {
-                                                            val params = preparedMp.playbackParams
-                                                            params.speed = audioSpeed
-                                                            preparedMp.playbackParams = params
-                                                        } catch (e: Exception) {
-                                                            Log.e("NitnemEngine", "PlaybackParams speed error", e)
-                                                        }
-                                                    }
-                                                    preparedMp.start()
-                                                    isAudioPlaying = true
-                                                    btnPlayAudio.text = "⏸"
-                                                    seekBarAudio.max = preparedMp.duration
-                                                    startAudioProgressTracker(seekBarAudio, tvAudioStatus)
-                                                } catch (e: Exception) {
-                                                    Log.e("NitnemEngine", "Start error", e)
-                                                }
-                                            }
-                                        }
-                                        setOnCompletionListener {
-                                            uiScope.launch(Dispatchers.Main) {
-                                                isAudioPlaying = false
-                                                btnPlayAudio.text = "▶"
-                                                seekBarAudio.progress = 0
-                                                tvAudioStatus.text = "00:00 / ${formatAudioTime(duration)}"
-                                            }
-                                        }
-                                        setOnErrorListener { _, _, _ ->
-                                            uiScope.launch(Dispatchers.Main) {
-                                                btnPlayAudio.isEnabled = true
-                                                btnPlayAudio.text = "▶"
-                                                tvAudioStatus.text = "ਸਮੱਸਿਆ ਆਈ"
-                                                Toast.makeText(context, "ਆਵਾਜ਼ ਚਲਾਉਣ 'ਚ ਸਮੱਸਿਆ ਆਈ", Toast.LENGTH_SHORT).show()
-                                            }
-                                            true
-                                        }
-                                        prepareAsync()
-                                    }
-                                    mediaPlayer = mp
-                                } catch (e: Exception) {
-                                    Log.e("NitnemEngine", "MediaPlayer init error", e)
-                                    uiScope.launch(Dispatchers.Main) {
-                                        btnPlayAudio.isEnabled = true
-                                        tvAudioStatus.text = "ਲੋਡ ਫੇਲ"
-                                    }
-                                }
-                            }
-                        } else {
-                            try {
-                                mediaPlayer?.start()
-                                isAudioPlaying = true
-                                btnPlayAudio.text = "⏸"
-                                mediaPlayer?.let { startAudioProgressTracker(seekBarAudio, tvAudioStatus) }
-                            } catch (e: Exception) {
-                                Log.e("NitnemEngine", "Resume error", e)
-                            }
-                        }
-                    }
-                }
-
-                btnStopAudio.setOnClickListener {
-                    stopMusic()
-                    btnPlayAudio.text = "▶"
-                    btnPlayAudio.isEnabled = true
-                    seekBarAudio.progress = 0
-                    tvAudioStatus.text = "00:00 / 00:00"
-                }
-
-                seekBarAudio.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                    override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
-                        if (fromUser && mediaPlayer != null) {
-                            try {
-                                mediaPlayer?.seekTo(progress)
-                            } catch (e: Exception) { Log.e("NitnemEngine", "Seek error", e) }
-                        }
-                    }
-                    override fun onStartTrackingTouch(sb: SeekBar?) {}
-                    override fun onStopTrackingTouch(sb: SeekBar?) {}
-                })
-            }
             val scroll = ScrollView(context).apply {
                 layoutParams = LinearLayout.LayoutParams(-1, 0, 1f).apply {
                     setMargins(12.toPx(), 0, 12.toPx(), 0)
@@ -2045,19 +1791,42 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
                         listOf(if (localArth.isNotEmpty()) singleLine + localArth else singleLine)
                     } else listOf("No Content")
 
-                    val (spannable, pageOffsets) = GurbaniSearchHelper.getGurbaniSpannable(lines, isLarivaarGlobal, folderName ?: "", showArth = showArthGlobal, showEnglish = showEnglishGlobal, dynamicColor = dynamicColor, highlightColor = highlightColor, customTypeface = getCustomTypeface(), pageNumberColor = getPageNumberColor())
-                    currentPageOffsets = pageOffsets
-                    tv.text = GurbaniUIUtils.applyIkOnkarToSpannable(context, spannable, tv.textSize, isLarivaarGlobal)
+                    val spannableResult = GurbaniSearchHelper.getGurbaniSpannable(
+                        lines = lines,
+                        isLarivaar = isLarivaarGlobal,
+                        folderName = folderName ?: "",
+                        showArth = showArthGlobal,
+                        showEnglish = showEnglishGlobal,
+                        dynamicColor = dynamicColor,
+                        highlightColor = highlightColor,
+                        customTypeface = getCustomTypeface(),
+                        pageNumberColor = getPageNumberColor(),
+                        targetHighlightLine = targetHighlightLine,
+                        searchQuery = searchQuery,
+                        isDarkMode = isDarkMode
+                    )
+                    currentPageOffsets = spannableResult.pageOffsets
+                    tv.text = GurbaniUIUtils.applyIkOnkarToSpannable(context, spannableResult.spannable, tv.textSize, isLarivaarGlobal)
 
-                    // Restore scroll position only on first load
-                    if (isFirstLoad) {
+                    // Scroll to target highlight position if available, else restore saved scroll position on first load
+                    val targetOffset = spannableResult.targetHighlightOffset
+                    if (targetOffset != null && targetOffset >= 0) {
+                        tv.post {
+                            tv.layout?.let { layout ->
+                                val lineIndex = layout.getLineForOffset(targetOffset)
+                                val lineY = layout.getLineTop(lineIndex)
+                                val scrollY = maxOf(0, lineY - 120.toPx())
+                                scroll.scrollTo(0, scrollY)
+                            }
+                        }
+                    } else if (isFirstLoad) {
                         val savedY = nitnemPrefs.getInt("last_pos_$contentKey", 0)
                         if (savedY > 0) {
                             delay(300) // Give more time for measurement
                             scroll.post { scroll.scrollTo(0, savedY) }
                         }
-                        isFirstLoad = false
                     }
+                    isFirstLoad = false
 
                     if (lines.size > 1) {
                         delay(100)
@@ -2373,6 +2142,11 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
     }
 
     private fun showGurbaniSearchDialog(anchorView: View?) {
+        // Pre-warm local Gurbani lines index in background as soon as search dialog opens
+        uiScope.launch(Dispatchers.IO) {
+            GurbaniSearchHelper.loadAllLocalGurbaniLines(context)
+        }
+
         val parentRoot = FrameLayout(context).apply {
             layoutParams = FrameLayout.LayoutParams(-1, -1)
         }
@@ -2494,7 +2268,11 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
                         progress.visibility = View.VISIBLE
                         uiScope.launch {
                             val resp = withContext(Dispatchers.IO) {
-                                GurbaniSearchHelper.fetchFullShabad(item.shabadId)
+                                if (item.shabadId.startsWith("LOCAL:")) {
+                                    GurbaniSearchHelper.fetchLocalShabad(item.shabadId, context)
+                                } else {
+                                    GurbaniSearchHelper.fetchFullShabad(item.shabadId)
+                                }
                             }
                             progress.visibility = View.GONE
                             if (resp.lines.isNotEmpty()) {
@@ -2505,6 +2283,8 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
                                     preFetchedLines = resp.lines,
                                     prevShabadId = resp.prevId,
                                     nextShabadId = resp.nextId,
+                                    targetHighlightLine = item.text,
+                                    searchQuery = input.text.toString(),
                                     anchorView = anchorView
                                 )
                             } else {
@@ -2534,10 +2314,10 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
                     return
                 }
                 searchJob = uiScope.launch {
-                    delay(300) // Debounce for 300ms
+                    delay(150) // Reduced debounce delay for fast live search
                     progress.visibility = View.VISIBLE
                     val results = withContext(Dispatchers.IO) {
-                        GurbaniSearchHelper.searchGurbani(query)
+                        GurbaniSearchHelper.searchGurbani(query, context)
                     }
                     resultsList.clear()
                     resultsList.addAll(results)
@@ -2557,7 +2337,7 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
             rv.visibility = View.GONE
             uiScope.launch {
                 val results = withContext(Dispatchers.IO) {
-                    GurbaniSearchHelper.searchGurbani(query)
+                    GurbaniSearchHelper.searchGurbani(query, context)
                 }
                 resultsList.clear()
                 resultsList.addAll(results)

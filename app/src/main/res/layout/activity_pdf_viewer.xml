@@ -177,7 +177,12 @@
         android:layout_height="match_parent"
         android:layout_below="@id/pdf_search_bar_layout"
         android:background="#EEEEEE"
-        android:clipToPadding="false" />
+        android:clipToPadding="false"
+        android:scrollbars="vertical"
+        android:fadeScrollbars="false"
+        android:scrollbarSize="8dp"
+        android:scrollbarStyle="outsideOverlay"
+        android:scrollbarThumbVertical="@drawable/pdf_scrollbar_thumb" />
 
     <LinearLayout
         android:id="@+id/pdf_controls_layout"

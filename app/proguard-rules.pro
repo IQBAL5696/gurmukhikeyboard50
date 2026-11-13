@@ -1,21 +1,27 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# Suppress missing classes warnings for optional PDFBox, Apache POI, PDFium, ETSI, and OpenXML features
+-dontwarn com.gemalto.jp2.JP2Decoder
+-dontwarn java.awt.**
+-dontwarn javax.xml.bind.**
+-dontwarn com.shockwave.pdfium.**
+-dontwarn com.tom_roush.pdfbox.**
+-dontwarn org.apache.poi.**
+-dontwarn org.etsi.**
+-dontwarn org.openxmlformats.**
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# R8 Optimization & Code Shrinking Rules
+-repackageclasses ''
+-allowaccessmodification
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Keep essential entry points
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+-keepclassmembers enum * {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+
+-keepclassmembers class * implements android.os.Parcelable {
+    public static final android.os.Parcelable$Creator *;
+}

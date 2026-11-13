@@ -8,7 +8,7 @@
 
     <!-- Row 1: Numbers -->
     <Row>
-        <Key android:codes="49" app:shiftedCode="33" android:keyLabel="1" android:keyEdgeFlags="left" />
+        <Key android:codes="49" app:shiftedCode="33" android:keyLabel="1"  android:keyEdgeFlags="left" />
         <Key android:codes="50" app:shiftedCode="64" android:keyLabel="2" />
         <Key android:codes="51" app:shiftedCode="35" android:keyLabel="3" />
         <Key android:codes="52" app:shiftedCode="36" android:keyLabel="4" />

@@ -10,14 +10,12 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
-    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
     <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT" />
     <uses-permission android:name="com.android.launcher.permission.UNINSTALL_SHORTCUT" />
 
@@ -31,6 +29,7 @@
         android:requestLegacyExternalStorage="true"
         android:theme="@style/Theme.GurmukhiKeyboard50"
         android:largeHeap="true"
+        android:hardwareAccelerated="true"
         tools:replace="android:label">
 
         <service
@@ -54,7 +53,6 @@
             android:name=".MySpellCheckerService"
             android:exported="true"
             android:label="${appLabel}"
-            android:process=":inputmethod"
             android:permission="android.permission.BIND_TEXT_SERVICE">
             <intent-filter>
                 <action android:name="android.service.textservice.SpellCheckerService" />
@@ -90,14 +88,14 @@
         </activity>
 
         <activity android:name=".CalculatorHistoryActivity" android:exported="false" android:label="History" android:theme="@style/Theme.GurmukhiKeyboard50" />
-        <activity android:name=".KeyboardSettingsActivity" android:exported="true" android:windowSoftInputMode="adjustResize" />
-        <activity android:name=".AdjustKeyboardLayoutActivity" android:exported="true" />
-        <activity android:name=".PrivacyPolicyActivity" android:exported="true" />
-        <activity android:name=".SearchResultsActivity" android:exported="false" />
-        <activity android:name=".TopRowSettingsActivity" android:exported="true" />
-        <activity android:name=".DictionaryManagementActivity" android:exported="true" />
-        <activity android:name=".OCRActivity" android:exported="true" />
-        <activity android:name=".ShortcutsActivity" android:exported="true" />
+        <activity android:name=".KeyboardSettingsActivity" android:exported="true" android:theme="@style/Theme.GurmukhiKeyboard50" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".AdjustKeyboardLayoutActivity" android:exported="true" android:theme="@style/Theme.GurmukhiKeyboard50" />
+        <activity android:name=".PrivacyPolicyActivity" android:exported="true" android:theme="@style/Theme.GurmukhiKeyboard50" />
+        <activity android:name=".SearchResultsActivity" android:exported="false" android:theme="@style/Theme.GurmukhiKeyboard50" />
+        <activity android:name=".TopRowSettingsActivity" android:exported="true" android:theme="@style/Theme.GurmukhiKeyboard50" />
+        <activity android:name=".DictionaryManagementActivity" android:exported="true" android:theme="@style/Theme.GurmukhiKeyboard50" />
+        <activity android:name=".OCRActivity" android:exported="true" android:theme="@style/Theme.GurmukhiKeyboard50" />
+        <activity android:name=".ShortcutsActivity" android:exported="true" android:theme="@style/Theme.GurmukhiKeyboard50" />
         <activity
             android:name=".ImageToTextActivity"
             android:exported="true"
@@ -129,7 +127,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
-        <activity android:name=".LearnedWordsActivity" android:exported="true" android:label="ਸਿੱਖੇ ਹੋਏ ਸ਼ਬਦ" />
+        <activity android:name=".LearnedWordsActivity" android:exported="true" android:label="ਸਿੱਖੇ ਹੋਏ ਸ਼ਬਦ" android:theme="@style/Theme.GurmukhiKeyboard50" />
         <activity
             android:name=".CalendarActivity"
             android:exported="true"
@@ -244,6 +242,25 @@
         </receiver>
 
         <receiver
+            android:name=".NanakshahiClockWidget"
+            android:exported="true"
+            android:label="ਨਾਨਕਸ਼ਾਹੀ ਕਲਾਕ (Nanakshahi Clock Widget)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_TICK" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.USER_PRESENT" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="com.iqbal.gurmukhikeyboard50.UPDATE_CLOCK_WIDGET" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/nanakshahi_clock_widget_info" />
+        </receiver>
+
+        <receiver
             android:name=".JapjiSahibWidget"
             android:exported="true"
             android:label="ਜਪੁਜੀ ਸਾਹਿਬ (Japji Sahib)">
@@ -254,6 +271,16 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/japji_sahib_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".GurpurabNotificationReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="com.iqbal.gurmukhikeyboard50.SHOW_GURPURAB_NOTIFICATION" />
+            </intent-filter>
         </receiver>
 
         <receiver

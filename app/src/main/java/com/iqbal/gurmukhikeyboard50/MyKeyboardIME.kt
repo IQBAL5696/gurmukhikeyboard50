@@ -8,12 +8,13 @@ import android.text.style.StyleSpan
 import android.text.style.UnderlineSpan
 import android.util.Log; import android.util.TypedValue; import android.view.*; import android.view.animation.AlphaAnimation; import android.view.animation.Animation; import android.view.inputmethod.EditorInfo; import android.widget.*; import androidx.annotation.RequiresApi; import androidx.appcompat.view.ContextThemeWrapper; import androidx.core.content.ContextCompat; import androidx.core.view.ViewCompat; import androidx.core.view.WindowInsetsCompat; import androidx.emoji2.text.EmojiCompat; import androidx.preference.PreferenceManager; import androidx.recyclerview.widget.GridLayoutManager; import androidx.recyclerview.widget.LinearLayoutManager; import androidx.recyclerview.widget.RecyclerView; import com.android.volley.Request; import com.android.volley.toolbox.JsonObjectRequest; import com.android.volley.toolbox.Volley; import com.google.android.material.tabs.TabLayout; import com.iqbal.CandidateView; import kotlinx.coroutines.CoroutineScope; import kotlinx.coroutines.Dispatchers; import kotlinx.coroutines.SupervisorJob; import kotlinx.coroutines.cancel; import kotlinx.coroutines.cancelChildren; import kotlinx.coroutines.launch; import kotlinx.coroutines.withContext; import org.json.JSONArray; import org.json.JSONObject; import java.io.File; import java.util.*
 
-@Suppress("deprecation") class MyKeyboardIME : InputMethodService(), SharedPreferences.OnSharedPreferenceChangeListener, VoiceRecognitionResultListener, TextToSpeech.OnInitListener {
+@Suppress("deprecation") class MyKeyboardIME : InputMethodService(),SharedPreferences.OnSharedPreferenceChangeListener, VoiceRecognitionResultListener, TextToSpeech.OnInitListener {
     companion object { var currentPanel: Int = ImeConstants.PANEL_KEYBOARD }
 
     var kv: MyKeyboardView? = null
     var lastAlphabeticKeyboard: KeyboardType = KeyboardType.GURMUKHI
     private var isGurbaniPlayerPlaying = false
+
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var keyboardInputContainer: FrameLayout? = null
     private var nanakshahiCalendarPanel: NanakshahiCalendarPanel? = null
@@ -33,6 +34,9 @@ import android.util.Log; import android.util.TypedValue; import android.view.*; 
     private var mainKeyboardLayout: View? = null
     private var fixedTopRowButtons: LinearLayout? = null
     private var navigationBarSpacer: View? = null
+
+
+    private var excelViewerPanelContainer: View? = null
     internal lateinit var voiceInputManager: VoiceInputManager
     internal var translationInput: EditText? = null
     internal lateinit var sharedPreferences: SharedPreferences
@@ -56,7 +60,33 @@ import android.util.Log; import android.util.TypedValue; import android.view.*; 
     private val settingsReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == ImeConstants.ACTION_SETTINGS_CHANGED) {
-                setInputView(onCreateInputView())
+                try {
+                    val extras = intent.extras
+                    if (extras != null) {
+                        val editor = sharedPreferences.edit()
+                        for (key in extras.keySet()) {
+                            val value = extras.get(key)
+                            when (value) {
+                                is Boolean -> editor.putBoolean(key, value)
+                                is Int -> editor.putInt(key, value)
+                                is Float -> editor.putFloat(key, value)
+                                is Long -> editor.putLong(key, value)
+                                is String -> editor.putString(key, value)
+                                is Set<*> -> {
+                                    @Suppress("UNCHECKED_CAST")
+                                    (value as? Set<String>)?.let { editor.putStringSet(key, it) }
+                                }
+                            }
+                        }
+                        editor.apply()
+                    }
+                    val themeValue = sharedPreferences.getString(ImeConstants.PREF_KEYBOARD_THEME, "system") ?: "system"
+                    val themedContext = ContextThemeWrapper(this@MyKeyboardIME, keyboardManager.getThemeResIdForValue(themeValue, this@MyKeyboardIME))
+                    keyboardManager.loadAllKeyboards(themedContext)
+                    setInputView(onCreateInputView())
+                } catch (e: Exception) {
+                    Log.e("MyKeyboardIME", "Error refreshing keyboard settings", e)
+                }
             }
         }
     }
@@ -485,7 +515,8 @@ import android.util.Log; import android.util.TypedValue; import android.view.*; 
                     }
                 }
 
-                if (word.isNotEmpty() || (currentSuggestions.any { it.isNotEmpty() } && currentPanel != ImeConstants.PANEL_TRANSLATION)) { suggestionPanelRoot?.visibility = View.VISIBLE; fixedTopRowButtons?.visibility = View.GONE }
+                val showSuggestions = sharedPreferences.getBoolean("pref_show_suggestions", true)
+                if (showSuggestions && (word.isNotEmpty() || (currentSuggestions.any { it.isNotEmpty() } && currentPanel != ImeConstants.PANEL_TRANSLATION))) { suggestionPanelRoot?.visibility = View.VISIBLE; fixedTopRowButtons?.visibility = View.GONE }
                 else { suggestionPanelRoot?.visibility = View.GONE; fixedTopRowButtons?.visibility = View.VISIBLE }
             }
         }
@@ -585,7 +616,50 @@ import android.util.Log; import android.util.TypedValue; import android.view.*; 
     private fun setupExpandedTopRow(context: Context) { val closeBtn = expandedTopRowContainer?.findViewById<ImageButton>(R.id.close_expanded_row); val selectAllBtn = expandedTopRowContainer?.findViewById<ImageButton>(R.id.btn_select_all); val copyBtn = expandedTopRowContainer?.findViewById<ImageButton>(R.id.btn_copy); val pasteBtn = expandedTopRowContainer?.findViewById<ImageButton>(R.id.btn_paste) ; val leftBtn = expandedTopRowContainer?.findViewById<ImageButton>(R.id.btn_cursor_left); val rightBtn = expandedTopRowContainer?.findViewById<ImageButton>(R.id.btn_cursor_right); val fontIncreaseBtn = expandedTopRowContainer?.findViewById<Button>(R.id.btn_font_increase); val fontDecreaseBtn = expandedTopRowContainer?.findViewById<Button>(R.id.btn_font_decrease); val gurbaniSearchBtn = expandedTopRowContainer?.findViewById<ImageButton>(R.id.btn_gurbani_search_shortcut); closeBtn?.setOnClickListener { expandedTopRowContainer?.visibility = View.GONE; fixedTopRowButtons?.visibility = View.VISIBLE }; selectAllBtn?.setOnClickListener { currentInputConnection?.performContextMenuAction(android.R.id.selectAll) }; copyBtn?.setOnClickListener { currentInputConnection?.performContextMenuAction(android.R.id.copy) }; pasteBtn?.setOnClickListener { currentInputConnection?.performContextMenuAction(android.R.id.paste) }; leftBtn?.setOnClickListener { currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_LEFT)) }; rightBtn?.setOnClickListener { currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT)) }; fontIncreaseBtn?.setOnClickListener { adjustFontSize(5) }; fontDecreaseBtn?.setOnClickListener { adjustFontSize(-5) }; gurbaniSearchBtn?.setOnClickListener { openGurbaniSearchWebsite() } }
     private fun setupPhrasesPanel(context: Context) { phrasesPanelContainer?.let { container -> phrasesPanel = PhrasesPanel(context, { phrase -> currentInputConnection?.commitText(phrase, 1); updateSuggestions("") }, { switchPanel(ImeConstants.PANEL_KEYBOARD) }); (container as? FrameLayout)?.addView(phrasesPanel?.view) } }
     internal fun handleKeyboardSwitch(newType: KeyboardType) { if (newType == KeyboardType.GURMUKHI || newType == KeyboardType.ENGLISH) { lastAlphabeticKeyboard = newType }; val kb = keyboardManager.switchKeyboard(newType); if (kb != null) { kv?.keyboard = kb; updateKeyboardSettings(); kv?.invalidateAllKeys() }; candidateView?.loadCustomFont() }
-    override fun onStartInputView(editorInfo: EditorInfo?, restarting: Boolean) { super.onStartInputView(editorInfo, restarting); updateKeyboardSettings(); updateEnterKey(editorInfo); val inputType = editorInfo?.inputType ?: 0; val isSearchAction = (editorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: 0).let { it == EditorInfo.IME_ACTION_SEARCH || it == EditorInfo.IME_ACTION_GO || it == EditorInfo.IME_ACTION_SEND }; val currentType = keyboardManager.currentKeyboardType; if (isSearchAction) handleKeyboardSwitch(KeyboardType.ENGLISH) else if ((inputType and InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_NUMBER || (inputType and InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_PHONE) handleKeyboardSwitch(KeyboardType.NUMPAD) else if (!restarting) handleKeyboardSwitch(lastAlphabeticKeyboard) else if (currentType == KeyboardType.NUMPAD || currentType == KeyboardType.SYMBOLS || currentType == KeyboardType.SYMBOLS1) handleKeyboardSwitch(currentType) else handleKeyboardSwitch(lastAlphabeticKeyboard); fixedTopRowButtons?.visibility = View.VISIBLE; suggestionPanelRoot?.visibility = View.GONE; lastCommittedWord = null; gurmukhiInputHandler.reset(); if (::keyboardActionListener.isInitialized) keyboardActionListener.resetBuffers(); refreshClipboardHistory(); applyOneHandedMode(); applyCustomBackground(); currentPanel = ImeConstants.PANEL_KEYBOARD; applyPanelVisibility(currentPanel, animate = false); keyboardInputContainer?.let { ViewCompat.requestApplyInsets(it) }; keyboardManager.updateEnglishShiftState(currentInputConnection, editorInfo); kv?.invalidateAllKeys() }
+    override fun onStartInputView(editorInfo: EditorInfo?, restarting: Boolean) {
+        super.onStartInputView(editorInfo, restarting)
+        try {
+            val themeValue = sharedPreferences.getString(ImeConstants.PREF_KEYBOARD_THEME, "system") ?: "system"
+            val themedContext = ContextThemeWrapper(this, keyboardManager.getThemeResIdForValue(themeValue, this))
+            keyboardManager.loadAllKeyboards(themedContext)
+            kv?.keyboard = keyboardManager.getCurrentKeyboard()
+            kv?.setService(this)
+        } catch (e: Exception) {
+            Log.e("MyKeyboardIME", "Error refreshing keyboard onStartInputView", e)
+        }
+        updateKeyboardSettings()
+        updateEnterKey(editorInfo)
+        val inputType = editorInfo?.inputType ?: 0
+        val isSearchAction = (editorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: 0).let {
+            it == EditorInfo.IME_ACTION_SEARCH || it == EditorInfo.IME_ACTION_GO || it == EditorInfo.IME_ACTION_SEND
+        }
+        val currentType = keyboardManager.currentKeyboardType
+        if (isSearchAction) {
+            handleKeyboardSwitch(KeyboardType.ENGLISH)
+        } else if ((inputType and InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_NUMBER || (inputType and InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_PHONE) {
+            handleKeyboardSwitch(KeyboardType.NUMPAD)
+        } else if (!restarting) {
+            handleKeyboardSwitch(lastAlphabeticKeyboard)
+        } else if (currentType == KeyboardType.NUMPAD || currentType == KeyboardType.SYMBOLS || currentType == KeyboardType.SYMBOLS1) {
+            handleKeyboardSwitch(currentType)
+        } else {
+            handleKeyboardSwitch(lastAlphabeticKeyboard)
+        }
+
+        fixedTopRowButtons?.visibility = View.VISIBLE
+        suggestionPanelRoot?.visibility = View.GONE
+        lastCommittedWord = null
+        gurmukhiInputHandler.reset()
+        if (::keyboardActionListener.isInitialized) keyboardActionListener.resetBuffers()
+        refreshClipboardHistory()
+        applyOneHandedMode()
+        applyCustomBackground()
+        currentPanel = ImeConstants.PANEL_KEYBOARD
+        applyPanelVisibility(currentPanel, animate = false)
+        keyboardInputContainer?.let { ViewCompat.requestApplyInsets(it) }
+        keyboardManager.updateEnglishShiftState(currentInputConnection, editorInfo)
+        kv?.invalidateAllKeys()
+    }
     override fun onUpdateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int) { super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd); if (newSelStart != oldSelStart || newSelEnd != oldSelEnd) { val ic = currentInputConnection; if (ic != null && (newSelStart != candidatesEnd)) { ic.finishComposingText(); if (::keyboardActionListener.isInitialized) keyboardActionListener.resetBuffers(); gurmukhiInputHandler.reset(); updateSuggestions("") } } }
     override fun onWindowHidden() { super.onWindowHidden(); nanakshahiCalendarPanel?.stopMusic() }
     override fun onTextRecognized(text: String, isFinal: Boolean) { if (currentPanel == ImeConstants.PANEL_TRANSLATION) { if (isFinal) translationPanelContainer?.findViewById<EditText>(R.id.translation_input_text)?.setText(text) } else { if (isFinal) { currentInputConnection?.commitText(text + " ", 1); if (currentInputEditorInfo?.packageName == "com.whatsapp") saveToClipboard(text) } else currentInputConnection?.setComposingText(text, 1) } }
@@ -617,8 +691,37 @@ import android.util.Log; import android.util.TypedValue; import android.view.*; 
     }
 
     override fun onSharedPreferenceChanged(sp: SharedPreferences?, key: String?) {
-        if (key == ImeConstants.PREF_KEYBOARD_THEME || key == ImeConstants.PREF_KEY_HEIGHT || key == ImeConstants.PREF_KEY_GAP || key == "pref_one_handed_mode" || key == ImeConstants.PREF_TOOLBAR_PINNED_ITEMS || key == ImeConstants.PREF_USE_ROUNDED_KEYS || key == ImeConstants.PREF_KEY_ROUNDNESS || key == ImeConstants.PREF_USE_KEY_TRANSPARENCY || key == ImeConstants.PREF_KEY_OPACITY || key == ImeConstants.PREF_CUSTOM_BACKGROUND_IMAGE || key == ImeConstants.PREF_BACKGROUND_DIM_AMOUNT || key == "pref_keyboard_font") { setInputView(onCreateInputView()) }
-        else if (key == ImeConstants.PREF_FONT_SIZE || key == "popup_on_keypress") { updateKeyboardSettings() }
+        when (key) {
+            ImeConstants.PREF_KEYBOARD_THEME,
+            ImeConstants.PREF_KEY_HEIGHT,
+            ImeConstants.PREF_KEY_GAP,
+            ImeConstants.PREF_BOTTOM_MARGIN,
+            "pref_one_handed_mode",
+            ImeConstants.PREF_TOOLBAR_PINNED_ITEMS,
+            ImeConstants.PREF_USE_ROUNDED_KEYS,
+            ImeConstants.PREF_KEY_ROUNDNESS,
+            ImeConstants.PREF_USE_KEY_TRANSPARENCY,
+            ImeConstants.PREF_KEY_OPACITY,
+            ImeConstants.PREF_CUSTOM_BACKGROUND_IMAGE,
+            ImeConstants.PREF_BACKGROUND_DIM_AMOUNT,
+            "pref_keyboard_font",
+            "pref_show_suggestions" -> {
+                try {
+                    val themeValue = sharedPreferences.getString(ImeConstants.PREF_KEYBOARD_THEME, "system") ?: "system"
+                    val themedContext = ContextThemeWrapper(this, keyboardManager.getThemeResIdForValue(themeValue, this))
+                    keyboardManager.loadAllKeyboards(themedContext)
+                    setInputView(onCreateInputView())
+                } catch (e: Exception) {
+                    Log.e("MyKeyboardIME", "Error re-inflating input view on pref change", e)
+                }
+            }
+            ImeConstants.PREF_FONT_SIZE,
+            "popup_on_keypress",
+            "popup_size_scale" -> {
+                updateKeyboardSettings()
+                kv?.invalidateAllKeys()
+            }
+        }
     }
 
     private fun updateKeyboardSettings() { val fontSize = sharedPreferences.getInt(ImeConstants.PREF_FONT_SIZE, 18); kv?.setKeyTextSize(fontSize.toFloat() * resources.displayMetrics.scaledDensity) }

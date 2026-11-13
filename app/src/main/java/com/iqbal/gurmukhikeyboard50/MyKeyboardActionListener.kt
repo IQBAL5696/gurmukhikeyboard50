@@ -8,20 +8,48 @@ class MyKeyboardActionListener(private val service: MyKeyboardIME) : KeyboardVie
         ReviewHelper.incrementUsage(service)
     }
     private fun provideFeedback(keyCode: Int) {
-        val prefs = PreferenceManager.getDefaultSharedPreferences(service);
-        if (prefs.getBoolean("sound_on_keypress", true)) {
-            val volume = prefs.getInt("sound_volume", 5) / 100f;
-            // Unified sound: All keys now play the standard click sound for consistency
-            audioManager.playSoundEffect(AudioManager.FX_KEY_CLICK, volume)
-        };
-        if (prefs.getBoolean("vibrate_on_keypress", true)) {
-            val base = prefs.getInt("vibration_intensity", 20);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                // Unified vibration: All keys now use the same vibration intensity
-                val effect = VibrationEffect.createOneShot(base.toLong(), VibrationEffect.DEFAULT_AMPLITUDE);
-                vibrator.vibrate(effect)
-            } else {
-                @Suppress("DEPRECATION") vibrator.vibrate(base.toLong())
+        val prefs = PreferenceManager.getDefaultSharedPreferences(service)
+
+        val isSoundOn = prefs.getBoolean("sound_on_keypress", true)
+        if (isSoundOn) {
+            val soundVol = prefs.getInt("sound_volume", 50)
+            val volume = soundVol / 100f
+            if (volume > 0f) {
+                try {
+                    val fx = when (keyCode) {
+                        Keyboard.KEYCODE_DELETE -> AudioManager.FX_KEYPRESS_DELETE
+                        32 -> AudioManager.FX_KEYPRESS_SPACEBAR
+                        Keyboard.KEYCODE_DONE, 10 -> AudioManager.FX_KEYPRESS_RETURN
+                        else -> AudioManager.FX_KEY_CLICK
+                    }
+                    audioManager.playSoundEffect(fx, volume)
+                } catch (_: Exception) {
+                    try {
+                        audioManager.playSoundEffect(AudioManager.FX_KEY_CLICK)
+                    } catch (_: Exception) {}
+                }
+            }
+        }
+
+        val isVibrateOn = prefs.getBoolean("vibrate_on_keypress", true)
+        if (isVibrateOn) {
+            val base = prefs.getInt("vibration_intensity", 30)
+            if (base > 0) {
+                val duration = base.toLong().coerceIn(10L, 100L)
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        val effect = VibrationEffect.createOneShot(duration, VibrationEffect.DEFAULT_AMPLITUDE)
+                        vibrator.vibrate(effect)
+                    } else {
+                        @Suppress("DEPRECATION")
+                        vibrator.vibrate(duration)
+                    }
+                } catch (e: Exception) {
+                    try {
+                        @Suppress("DEPRECATION")
+                        vibrator.vibrate(duration)
+                    } catch (_: Exception) {}
+                }
             }
         }
     }
@@ -51,52 +79,57 @@ class MyKeyboardActionListener(private val service: MyKeyboardIME) : KeyboardVie
                     service.gurmukhiInputHandler.handleDelete(ic)
                 } else {
                     if (englishWordBuffer.isNotEmpty()) {
-                        englishWordBuffer.deleteAt(englishWordBuffer.length - 1);
-                        ic.setComposingText(englishWordBuffer.toString(), 1)
+                        englishWordBuffer.deleteAt(englishWordBuffer.length - 1)
+                        if (englishWordBuffer.isNotEmpty()) {
+                            ic.setComposingText(englishWordBuffer.toString(), 1)
+                        } else {
+                            ic.finishComposingText()
+                            ic.deleteSurroundingText(1, 0)
+                        }
                     } else {
                         ic.deleteSurroundingText(1, 0)
-                    };
+                    }
                     service.updateSuggestions(englishWordBuffer.toString())
                 }
                 if (currentType == KeyboardType.ENGLISH) {
                     service.keyboardManager.updateEnglishShiftState(ic, service.currentInputEditorInfo)
                     service.kv?.invalidateAllKeys()
                 }
-            };
-            Keyboard.KEYCODE_SHIFT -> { service.keyboardManager.handleShift(); service.kv?.invalidateAllKeys() };
+            }
+            Keyboard.KEYCODE_SHIFT -> { service.keyboardManager.handleShift(); service.kv?.invalidateAllKeys() }
             Keyboard.KEYCODE_MODE_CHANGE -> {
-                val word = getCurrentWord(); if (word.isNotEmpty()) { service.learnWord(word); if (service.currentInputEditorInfo?.packageName == "com.whatsapp") service.saveToClipboard(word) };
-                ic.finishComposingText(); resetBuffers();
+                val word = getCurrentWord(); if (word.isNotEmpty()) { service.learnWord(word); if (service.currentInputEditorInfo?.packageName == "com.whatsapp") service.saveToClipboard(word) }
+                ic.finishComposingText(); resetBuffers()
                 when (currentType) {
                     KeyboardType.GURMUKHI, KeyboardType.ENGLISH -> {
-                        service.lastAlphabeticKeyboard = currentType;
+                        service.lastAlphabeticKeyboard = currentType
                         service.handleKeyboardSwitch(KeyboardType.SYMBOLS)
-                    };
-                    KeyboardType.SYMBOLS, KeyboardType.NUMPAD -> service.handleKeyboardSwitch(service.lastAlphabeticKeyboard);
+                    }
+                    KeyboardType.SYMBOLS, KeyboardType.NUMPAD -> service.handleKeyboardSwitch(service.lastAlphabeticKeyboard)
                     else -> {}
                 }
-            };
+            }
             Keyboard.KEYCODE_DONE -> {
-                val word = getCurrentWord(); if (word.isNotEmpty()) { service.learnWord(word); if (service.currentInputEditorInfo?.packageName == "com.whatsapp") service.saveToClipboard(word) };
-                ic.finishComposingText();
+                val word = getCurrentWord(); if (word.isNotEmpty()) { service.learnWord(word); if (service.currentInputEditorInfo?.packageName == "com.whatsapp") service.saveToClipboard(word) }
+                ic.finishComposingText()
                 if (MyKeyboardIME.currentPanel == ImeConstants.PANEL_KEYBOARD) {
-                    val editorInfo = service.currentInputEditorInfo;
+                    val editorInfo = service.currentInputEditorInfo
                     if (editorInfo.packageName == "com.whatsapp") ic.commitText("\n", 1)
                     else ic.performEditorAction(editorInfo.imeOptions and EditorInfo.IME_MASK_ACTION)
                 } else {
                     ic.commitText("\n", 1)
-                };
+                }
                 resetBuffers()
-            };
+            }
             else -> handleCharacter(primaryCode, ic)
         }
     }
     private fun handleCharacter(primaryCode: Int, ic: InputConnection) {
         if (primaryCode == 32) {
             try {
-                ic.beginBatchEdit();
+                ic.beginBatchEdit()
                 if (!performAutoCorrect(ic)) {
-                    val word = getCurrentWord();
+                    val word = getCurrentWord()
                     ShortcutsManager.getShortcut(service, word)?.let {
                         ic.commitText(it, 1)
                         if (service.currentInputEditorInfo?.packageName == "com.whatsapp") service.saveToClipboard(it)
@@ -105,22 +138,22 @@ class MyKeyboardActionListener(private val service: MyKeyboardIME) : KeyboardVie
                             service.learnWord(word)
                             if (service.currentInputEditorInfo?.packageName == "com.whatsapp") service.saveToClipboard(word)
                         }
-                    };
+                    }
                 }
-                ic.finishComposingText();
-                ic.commitText(" ", 1);
+                ic.finishComposingText()
+                ic.commitText(" ", 1)
             } catch (e: Exception) {
                 Log.e("MyKeyboardActionListener", "Error handling space", e)
                 ic.commitText(" ", 1)
             } finally {
-                ic.endBatchEdit();
+                ic.endBatchEdit()
                 resetBuffers()
             }
         } else if (service.keyboardManager.currentKeyboardType == KeyboardType.GURMUKHI) {
-            service.gurmukhiInputHandler.handleCharacter(primaryCode, ic);
+            service.gurmukhiInputHandler.handleCharacter(primaryCode, ic)
             checkUnshift()
         } else if (primaryCode > 0) {
-            val char = primaryCode.toChar();
+            val char = primaryCode.toChar()
             if (service.keyboardManager.currentKeyboardType == KeyboardType.NUMPAD) {
                 ic.commitText(char.toString(), 1)
                 service.updateSuggestions("")
@@ -133,14 +166,15 @@ class MyKeyboardActionListener(private val service: MyKeyboardIME) : KeyboardVie
                         if (service.currentInputEditorInfo?.packageName == "com.whatsapp") service.saveToClipboard(word)
                     }
                 }
-                ic.finishComposingText();
-                ic.commitText(char.toString(), 1);
+                ic.finishComposingText()
+                ic.commitText(char.toString(), 1)
                 ic.endBatchEdit()
-                resetBuffers();
+                resetBuffers()
             } else {
-                englishWordBuffer.append(char);
+                englishWordBuffer.append(char)
+                ic.setComposingText(englishWordBuffer.toString(), 1)
                 service.updateSuggestions(englishWordBuffer.toString())
-            };
+            }
             checkUnshift()
         }
     }

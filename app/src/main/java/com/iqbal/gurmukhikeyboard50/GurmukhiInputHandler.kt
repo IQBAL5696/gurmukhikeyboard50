@@ -15,7 +15,13 @@ class GurmukhiInputHandler(
     }
 
     private fun updateComposingText(ic: InputConnection) {
-        ic.setComposingText(currentGurmukhiWord.toString(), 1)
+        try {
+            ic.setComposingText(currentGurmukhiWord.toString(), 1)
+        } catch (e: Exception) {
+            try {
+                ic.commitText(currentGurmukhiWord.toString(), 1)
+            } catch (_: Exception) {}
+        }
         onWordChanged(currentGurmukhiWord.toString(), true)
     }
 
@@ -87,12 +93,23 @@ class GurmukhiInputHandler(
         ic ?: return
         if (currentGurmukhiWord.isNotEmpty()) {
             currentGurmukhiWord.deleteCharAt(currentGurmukhiWord.length - 1)
-            ic.setComposingText(currentGurmukhiWord.toString(), 1)
+            try {
+                ic.setComposingText(currentGurmukhiWord.toString(), 1)
+            } catch (_: Exception) {
+                try { ic.deleteSurroundingText(1, 0) } catch (_: Exception) {}
+            }
+            lastCharForMatraLogic = currentGurmukhiWord.lastOrNull()
         } else {
-            ic.deleteSurroundingText(1, 0)
+            try {
+                ic.deleteSurroundingText(1, 0)
+            } catch (_: Exception) {}
+            val textBeforeCursor = try {
+                ic.getTextBeforeCursor(1, 0)
+            } catch (_: Exception) {
+                null
+            }
+            lastCharForMatraLogic = if (textBeforeCursor?.isNotEmpty() == true) textBeforeCursor[0] else null
         }
-        val textBeforeCursor = ic.getTextBeforeCursor(1, 0)
-        lastCharForMatraLogic = if (textBeforeCursor?.isNotEmpty() == true) textBeforeCursor[0] else null
         onWordChanged(currentGurmukhiWord.toString(), false)
     }
 

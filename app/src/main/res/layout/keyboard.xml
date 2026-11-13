@@ -4,4 +4,4 @@
     android:id="@+id/keyboard"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:keyPreviewLayout="@layout/small_key_preview" />
+    android:keyBackground="@android:color/transparent" />

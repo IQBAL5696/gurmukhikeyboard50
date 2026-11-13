@@ -1,14 +1,18 @@
 package com.iqbal.gurmukhikeyboard50
 
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -35,6 +39,15 @@ class CalendarActivity : AppCompatActivity() {
         updateHelper = UpdateHelper(this)
         updateHelper.checkForUpdate()
         
+        // Schedule daily Gurpurab, Sangrand, Masya and Nanakshahi event notifications
+        GurpurabNotificationManager.scheduleDailyNotification(this)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                ActivityCompat.requestPermissions(this, arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 101)
+            }
+        }
+
         // Use a FrameLayout as container with the theme background color
         val root = FrameLayout(this)
         root.id = View.generateViewId()

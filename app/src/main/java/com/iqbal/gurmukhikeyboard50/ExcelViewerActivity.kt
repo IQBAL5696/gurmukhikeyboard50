@@ -150,6 +150,7 @@ class ExcelViewerActivity : AppCompatActivity() {
         set(value) { frozenRowsMap[activeSheetName] = value }
 
     private val sheetColWidthsMap = mutableMapOf<String, MutableMap<Int, Int>>()
+    private val sheetCellColorsMap = mutableMapOf<String, MutableMap<Pair<Int, Int>, String>>()
 
     private fun saveColumnWidth(colIndex: Int, widthPx: Int) {
         val sheetMap = sheetColWidthsMap.getOrPut(activeSheetName) { mutableMapOf() }
@@ -269,10 +270,28 @@ class ExcelViewerActivity : AppCompatActivity() {
         findReplaceBar.isVisible = false
 
         btnToolbarMoreMenu.setOnClickListener { showToolbarMoreOptionsMenu() }
-        btnCloseFindReplace.setOnClickListener { findReplaceBar.isVisible = false }
+        btnCloseFindReplace.setOnClickListener { toggleSearchFindBar() }
 
         etFindText.doOnTextChanged { text, _, _, _ ->
             refreshActiveSheetViewWithSearch(text?.toString().orEmpty())
+        }
+
+        val etChipSearch = findViewById<EditText>(R.id.et_chip_search_input)
+        val btnChipClear = findViewById<ImageButton>(R.id.btn_chip_search_clear)
+
+        etChipSearch?.doOnTextChanged { text, _, _, _ ->
+            val query = text?.toString().orEmpty()
+            btnChipClear?.isVisible = query.isNotEmpty()
+            if (::etFindText.isInitialized && etFindText.text?.toString() != query) {
+                etFindText.setText(query)
+            }
+            refreshActiveSheetViewWithSearch(query)
+        }
+
+        btnChipClear?.setOnClickListener {
+            etChipSearch?.text?.clear()
+            if (::etFindText.isInitialized) etFindText.text?.clear()
+            refreshActiveSheetViewWithSearch("")
         }
 
         btnFindNext.setOnClickListener {
@@ -299,6 +318,7 @@ class ExcelViewerActivity : AppCompatActivity() {
         findViewById<ImageButton>(R.id.btn_open_excel).setOnClickListener { openExcelFilePicker() }
         findViewById<ImageButton>(R.id.btn_undo_toolbar)?.setOnClickListener { undoLastAction() }
         findViewById<ImageButton>(R.id.btn_save_excel).setOnClickListener { saveExcelFile() }
+        findViewById<ImageButton>(R.id.btn_search_excel)?.setOnClickListener { toggleSearchFindBar() }
 
         findViewById<Button>(R.id.btn_empty_pick_file).setOnClickListener { openExcelFilePicker() }
         findViewById<Button>(R.id.btn_grant_storage_permission)?.setOnClickListener { requestAllFilesAccessPermission() }
@@ -350,6 +370,21 @@ class ExcelViewerActivity : AppCompatActivity() {
                 activeSheetName = sheetToRestore
             }
             loadWorkbook(localUri)
+        }
+    }
+
+    private fun toggleSearchFindBar() {
+        if (::findReplaceBar.isInitialized) {
+            val show = !findReplaceBar.isVisible
+            findReplaceBar.isVisible = show
+            if (show) {
+                etFindText.requestFocus()
+                val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
+                imm?.showSoftInput(etFindText, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+            } else {
+                val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
+                imm?.hideSoftInputFromWindow(etFindText.windowToken, 0)
+            }
         }
     }
 
@@ -1383,6 +1418,10 @@ class ExcelViewerActivity : AppCompatActivity() {
                     val cell = row.getCell(c)
                     val isDateC = dateCols.contains(c) || lockedDateColumnIndices.contains(c) || lockedDateColsMap[sName]?.contains(c) == true
                     if (cell != null) {
+                        val bgHex = getPoiCellBgColorHex(cell)
+                        if (bgHex.isNotEmpty()) {
+                            sheetCellColorsMap.getOrPut(sName) { mutableMapOf() }[Pair(r, c)] = bgHex
+                        }
                         rowData.add(rawCellValue(cell, isDateC))
                     } else {
                         rowData.add("")
@@ -2389,8 +2428,8 @@ class ExcelViewerActivity : AppCompatActivity() {
                         ".selected-col{outline:1px dashed #81C784!important;}"
                     )
                     sb.append(
-                        ".highlight{background:#FFD54F;color:#000000;font-weight:bold;" +
-                                "padding:2px 4px;border-radius:2px;}"
+                        ".highlight{background:#FF3D00!important;color:#FFFFFF!important;font-weight:bold!important;" +
+                                "padding:2px 4px;border-radius:4px;box-shadow:0 0 8px #FFD600;}"
                     )
                     val activeRowBg = if (isDarkMode) "#1B3820" else "#E8F5E9"
                     val activeRowFg = if (isDarkMode) "#FFFFFF" else "#000000"
@@ -3272,37 +3311,11 @@ class ExcelViewerActivity : AppCompatActivity() {
 
                             val isDateCol = dateColIndicesData.contains(c)
                             val rawVal = row.getOrNull(c)?.trim().orEmpty()
+                            val cleanVal = rawVal.stripStylePrefix()
 
-                            var cleanVal = rawVal
-                            var bgCss = ""
-                            var fgCss = ""
-                            if (cleanVal.startsWith("[[STYLE:")) {
-                                val endIdx = cleanVal.indexOf("]]")
-                                if (endIdx > 0) {
-                                    val styleStr = cleanVal.substring(8, endIdx)
-                                    val parts = styleStr.split(":")
-                                    var bg = parts.getOrNull(0).orEmpty()
-                                    var fg = parts.getOrNull(1).orEmpty()
-
-                                    if (!isDarkMode) {
-                                        if (bg.equals("#000000", true) || bg.equals("#000", true) || bg.equals("#111111", true) || bg.equals("#121212", true) || bg.equals("#1A1A1A", true)) {
-                                            bg = ""
-                                        }
-                                    } else {
-                                        if (bg.equals("#FFFFFF", true) || bg.equals("#FFF", true) || bg.equals("#F8F8F8", true)) {
-                                            bg = ""
-                                        }
-                                        if (fg.isEmpty() || fg.equals("#000000", true) || fg.equals("#000", true) || fg.equals("#111111", true) || fg.equals("#222222", true)) {
-                                            fg = "#E0E0E0"
-                                        }
-                                    }
-
-                                    if (bg.isNotEmpty()) bgCss = "background-color: $bg !important;"
-                                    if (fg.isNotEmpty()) fgCss = "color: $fg !important;"
-                                    cleanVal = cleanVal.substring(endIdx + 2)
-                                }
-                            }
-                            val cellStyleAttr = if (bgCss.isNotEmpty() || fgCss.isNotEmpty()) " style='$bgCss $fgCss'" else ""
+                            val cellBgColor = sheetCellColorsMap[sheetName]?.get(Pair(rIdx, c)).orEmpty()
+                            val bgCss = if (cellBgColor.isNotEmpty()) "background-color: $cellBgColor !important;" else ""
+                            val cellStyleAttr = if (bgCss.isNotEmpty()) " style='$bgCss'" else ""
 
                             val formattedVal = formatRawStringIfDateSerial(cleanVal, isDateCol)
                             val textForDisplay = if (formattedVal.startsWith("'")) formattedVal.drop(1) else formattedVal
@@ -3503,7 +3516,7 @@ class ExcelViewerActivity : AppCompatActivity() {
                         Pair(r + 1, rowCells)
                     }
 
-                    val bitmap = generateNativeSelectionCardBitmap(headers, rowDataList)
+                    val bitmap = generateNativeSelectionCardBitmap(headers, rowDataList, isPdfMode = true)
                     val timeStamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(java.util.Date())
                     val pdfFileName = "Excel_Document_$timeStamp.pdf"
 
@@ -3711,24 +3724,48 @@ class ExcelViewerActivity : AppCompatActivity() {
     private fun generateNativeSelectionCardBitmap(
         headers: List<String>,
         rowDataList: List<Pair<Int, List<String>>>,
-        pageTitleSuffix: String = ""
+        pageTitleSuffix: String = "",
+        isPdfMode: Boolean = false
     ): android.graphics.Bitmap {
         val density = resources.displayMetrics.density.coerceAtLeast(1.5f)
         val numCols = headers.size.coerceAtLeast(1)
 
-        val (cellTextSize, cellPaddingDp, baseColWidth) = when {
-            numCols <= 4 -> Triple(15f, 12, 260)
-            numCols <= 8 -> Triple(13f, 10, 200)
-            numCols <= 15 -> Triple(11f, 8, 160)
-            else -> Triple(10f, 6, 130)
+        val (rawCellTextSize, cellPaddingDp, rawBaseColWidth) = when {
+            numCols <= 4 -> Triple(32f, 16, 320)
+            numCols <= 8 -> Triple(28f, 14, 260)
+            numCols <= 15 -> Triple(22f, 12, 220)
+            else -> Triple(18f, 10, 180)
         }
 
-        val scaleFactor = (density * 2.0f).coerceIn(3.0f, 4.0f)
+        val textMultiplier = if (isPdfMode) 2.2f else 1.0f
+        val cellTextSize = rawCellTextSize * textMultiplier
+        val baseColWidth = (rawBaseColWidth * textMultiplier).toInt()
+
+        val scaleFactor = if (isPdfMode) 3.5f else (density * 2.0f).coerceIn(3.0f, 4.0f)
         val dynamicWidth = (numCols * baseColWidth * density + 140 * density).toInt().coerceAtLeast((1080 * density).toInt())
+
+        val isLightPdf = isPdfMode
+
+        val outerBg = if (isLightPdf) 0xFFFFFFFF.toInt() else 0xFF121212.toInt()
+        val innerCardBg = if (isLightPdf) 0xFFFFFFFF.toInt() else 0xFF1E1E1E.toInt()
+        val innerCardStroke = if (isLightPdf) 0xFF0284C7.toInt() else 0xFF2E7D32.toInt()
+        val titleTextColor = if (isLightPdf) 0xFF0369A1.toInt() else 0xFF00FF66.toInt()
+
+        val headerBg = if (isLightPdf) 0xFF0F172A.toInt() else 0xFF2B2B2B.toInt()
+        val headerStroke = if (isLightPdf) 0xFF334155.toInt() else 0xFF555555.toInt()
+        val headerTextColor = if (isLightPdf) 0xFFFFFFFF.toInt() else 0xFF00FF66.toInt()
+
+        val rowNumBg = if (isLightPdf) 0xFFE2E8F0.toInt() else 0xFF222222.toInt()
+        val rowNumStroke = if (isLightPdf) 0xFFCBD5E1.toInt() else 0xFF444444.toInt()
+        val rowNumTextColor = if (isLightPdf) 0xFF0F172A.toInt() else 0xFFFFFFFF.toInt()
+
+        val dataCellBg = if (isLightPdf) 0xFFFFFFFF.toInt() else 0xFF1565C0.toInt()
+        val dataCellStroke = if (isLightPdf) 0xFF94A3B8.toInt() else 0xFF64B5F6.toInt()
+        val dataCellTextColor = if (isLightPdf) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
 
         val cardLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xFF121212.toInt())
+            setBackgroundColor(outerBg)
             setPadding((24 * density).toInt(), (24 * density).toInt(), (24 * density).toInt(), (24 * density).toInt())
         }
 
@@ -3742,8 +3779,8 @@ class ExcelViewerActivity : AppCompatActivity() {
             layoutParams = matchWrapParams
             setPadding((20 * density).toInt(), (20 * density).toInt(), (20 * density).toInt(), (20 * density).toInt())
             val drawable = android.graphics.drawable.GradientDrawable().apply {
-                setColor(0xFF1E1E1E.toInt())
-                setStroke((3 * density).toInt(), 0xFF2E7D32.toInt())
+                setColor(innerCardBg)
+                setStroke((3 * density).toInt(), innerCardStroke)
                 cornerRadius = 16f * density
             }
             background = drawable
@@ -3753,7 +3790,7 @@ class ExcelViewerActivity : AppCompatActivity() {
             layoutParams = matchWrapParams
             text = "📊 Excel Selection ($currentFileName)$pageTitleSuffix"
             textSize = cellTextSize + 2f
-            setTextColor(0xFF00E676.toInt())
+            setTextColor(titleTextColor)
             setTypeface(null, android.graphics.Typeface.BOLD)
             setPadding((8 * density).toInt(), 0, (8 * density).toInt(), (12 * density).toInt())
         }
@@ -3772,18 +3809,18 @@ class ExcelViewerActivity : AppCompatActivity() {
         val borderStrokePx = (1 * density).toInt().coerceAtLeast(1)
 
         fun createHeaderCellDrawable() = android.graphics.drawable.GradientDrawable().apply {
-            setColor(0xFF2B2B2B.toInt())
-            setStroke(borderStrokePx, 0xFF555555.toInt())
+            setColor(headerBg)
+            setStroke(borderStrokePx, headerStroke)
         }
 
         fun createRowNumberCellDrawable() = android.graphics.drawable.GradientDrawable().apply {
-            setColor(0xFF222222.toInt())
-            setStroke(borderStrokePx, 0xFF444444.toInt())
+            setColor(rowNumBg)
+            setStroke(borderStrokePx, rowNumStroke)
         }
 
         fun createDataCellDrawable() = android.graphics.drawable.GradientDrawable().apply {
-            setColor(0xFF1565C0.toInt())
-            setStroke(borderStrokePx, 0xFF64B5F6.toInt())
+            setColor(dataCellBg)
+            setStroke(borderStrokePx, dataCellStroke)
         }
 
         val headerRow = android.widget.TableRow(this).apply {
@@ -3793,7 +3830,7 @@ class ExcelViewerActivity : AppCompatActivity() {
         val thNum = TextView(this).apply {
             text = " # "
             textSize = cellTextSize
-            setTextColor(0xFFFFFFFF.toInt())
+            setTextColor(headerTextColor)
             setTypeface(null, android.graphics.Typeface.BOLD)
             background = createHeaderCellDrawable()
             setPadding((10 * density).toInt(), (8 * density).toInt(), (10 * density).toInt(), (8 * density).toInt())
@@ -3804,7 +3841,7 @@ class ExcelViewerActivity : AppCompatActivity() {
             val th = TextView(this).apply {
                 text = header
                 textSize = cellTextSize
-                setTextColor(0xFF00E676.toInt())
+                setTextColor(headerTextColor)
                 setTypeface(null, android.graphics.Typeface.BOLD)
                 background = createHeaderCellDrawable()
                 setPadding((cellPaddingDp * density).toInt(), (8 * density).toInt(), (cellPaddingDp * density).toInt(), (8 * density).toInt())
@@ -3820,7 +3857,7 @@ class ExcelViewerActivity : AppCompatActivity() {
             val tdNum = TextView(this).apply {
                 text = lineNum.toString()
                 textSize = cellTextSize
-                setTextColor(0xFFE0E0E0.toInt())
+                setTextColor(rowNumTextColor)
                 setTypeface(null, android.graphics.Typeface.BOLD)
                 background = createRowNumberCellDrawable()
                 setPadding((10 * density).toInt(), (8 * density).toInt(), (10 * density).toInt(), (8 * density).toInt())
@@ -3832,7 +3869,7 @@ class ExcelViewerActivity : AppCompatActivity() {
                 val td = TextView(this).apply {
                     text = cleanValue.ifEmpty { " " }
                     textSize = cellTextSize
-                    setTextColor(0xFFFFFFFF.toInt())
+                    setTextColor(dataCellTextColor)
                     setTypeface(null, android.graphics.Typeface.BOLD)
                     background = createDataCellDrawable()
                     setPadding((cellPaddingDp * density).toInt(), (8 * density).toInt(), (cellPaddingDp * density).toInt(), (8 * density).toInt())
@@ -3848,7 +3885,7 @@ class ExcelViewerActivity : AppCompatActivity() {
             layoutParams = matchWrapParams
             text = "Gurmukhi Keyboard App"
             textSize = (cellTextSize - 2f).coerceAtLeast(9f)
-            setTextColor(0xFFAAAAAA.toInt())
+            setTextColor(if (isLightPdf) 0xFF64748B.toInt() else 0xFFAAAAAA.toInt())
             setTypeface(null, android.graphics.Typeface.BOLD)
             gravity = android.view.Gravity.END
             setPadding(0, (12 * density).toInt(), (8 * density).toInt(), 0)
@@ -3861,6 +3898,7 @@ class ExcelViewerActivity : AppCompatActivity() {
 
         val widthSpec = View.MeasureSpec.makeMeasureSpec(dynamicWidth, View.MeasureSpec.EXACTLY)
         val heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+
         cardLayout.measure(widthSpec, heightSpec)
 
         val baseW = cardLayout.measuredWidth.coerceAtLeast(1)
@@ -3874,13 +3912,12 @@ class ExcelViewerActivity : AppCompatActivity() {
 
         val bitmap = android.graphics.Bitmap.createBitmap(hdW, hdH, android.graphics.Bitmap.Config.ARGB_8888)
         val canvas = android.graphics.Canvas(bitmap)
-        canvas.drawColor(0xFF121212.toInt())
+        canvas.drawColor(outerBg)
         canvas.scale(safeScale, safeScale)
         cardLayout.draw(canvas)
 
         return bitmap
     }
-
 
     private fun showCustomerRowDialog() {
         if (selectedRowIndices.isEmpty()) {
@@ -4124,6 +4161,24 @@ class ExcelViewerActivity : AppCompatActivity() {
         try { dataFormatter.formatCellValue(cell) } catch (_: Throwable) { "" }
     }
 
+    private fun getPoiCellBgColorHex(cell: Cell): String = try {
+        val style = cell.cellStyle ?: return ""
+        val fillBg = style.fillForegroundColorColor
+        var bgHex = ""
+        if (fillBg is org.apache.poi.xssf.usermodel.XSSFColor) {
+            val argb = fillBg.argbHex
+            if (!argb.isNullOrEmpty() && argb.length >= 6) {
+                bgHex = "#" + argb.takeLast(6)
+            }
+        } else if (style.fillForegroundColor != 0.toShort()) {
+            val indexed = style.fillForegroundColor.toInt()
+            if (indexed in excelIndexedPalette.indices) {
+                bgHex = excelIndexedPalette[indexed]
+            }
+        }
+        bgHex
+    } catch (_: Throwable) { "" }
+
     private fun getPoiCellStylePrefix(cell: Cell): String = try {
         val style = cell.cellStyle ?: return ""
         val fillBg = style.fillForegroundColorColor
@@ -4149,12 +4204,13 @@ class ExcelViewerActivity : AppCompatActivity() {
             }
         }
 
-        if (bgHex.isNotEmpty() || fgHex.isNotEmpty()) "[[STYLE:$bgHex:$fgHex]]" else ""
+        val bgStr = bgHex.ifEmpty { "NONE" }
+        val fgStr = fgHex.ifEmpty { "NONE" }
+        if (bgHex.isNotEmpty() || fgHex.isNotEmpty()) "[[STYLE:$bgStr:$fgStr]]" else ""
     } catch (_: Throwable) { "" }
 
     private fun rawCellValue(cell: Cell, isDateCol: Boolean = false): String = try {
-        val stylePrefix = getPoiCellStylePrefix(cell)
-        val plainVal = when (cell.cellTypeEnum) {
+        when (cell.cellTypeEnum) {
             CellType.STRING -> {
                 val str = cell.stringCellValue
                 if (isStringAlreadyDateFormat(str) && !str.startsWith("'")) "'$str" else str
@@ -4175,7 +4231,6 @@ class ExcelViewerActivity : AppCompatActivity() {
             CellType.ERROR -> "#ERROR"
             else -> ""
         }
-        if (plainVal.isNotEmpty()) "$stylePrefix$plainVal" else plainVal
     } catch (_: Throwable) { "" }
 
     private val dateRegex = """^\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}$""".toRegex()
@@ -4507,13 +4562,18 @@ class ExcelViewerActivity : AppCompatActivity() {
             .show()
     }
 
+    private fun getPublicDocumentsDirectory(): File {
+        val documentsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)
+        val appDocsDir = File(documentsDir, "Gurmukhi_Excel_Files")
+        if (!appDocsDir.exists()) appDocsDir.mkdirs()
+        return appDocsDir
+    }
+
     private fun saveWorkbookAsNewFile(newFileName: String) {
         progressBar.isVisible = true
         lifecycleScope.launch(Dispatchers.IO) {
             try {
-                val storageDir = File(getExternalFilesDir(null), "Saved_Excel_Files")
-                if (!storageDir.exists()) storageDir.mkdirs()
-
+                val storageDir = getPublicDocumentsDirectory()
                 val localFile = File(storageDir, newFileName)
                 val wb = workbook
                 if (wb != null) {
@@ -4526,6 +4586,13 @@ class ExcelViewerActivity : AppCompatActivity() {
                     val csvContent = exportToCsvString(currentSheetsData[activeSheetName] ?: emptyList())
                     localFile.writeText(csvContent, Charsets.UTF_8)
                 }
+
+                android.media.MediaScannerConnection.scanFile(
+                    this@ExcelViewerActivity,
+                    arrayOf(localFile.absolutePath),
+                    arrayOf(if (newFileName.endsWith(".csv", true)) "text/csv" else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+                    null
+                )
 
                 withContext(Dispatchers.Main) {
                     progressBar.isVisible = false
@@ -4544,19 +4611,21 @@ class ExcelViewerActivity : AppCompatActivity() {
     }
 
     private fun showSaveSuccessAndShareDialog(savedFile: File) {
+        val cacheShareFile = File(cacheDir, savedFile.name)
+        try { savedFile.copyTo(cacheShareFile, overwrite = true) } catch (_: Throwable) {}
+
         val fileUri = androidx.core.content.FileProvider.getUriForFile(
             this,
             "${applicationContext.packageName}.fileprovider",
-            savedFile
+            if (cacheShareFile.exists()) cacheShareFile else savedFile
         )
 
         AlertDialog.Builder(this)
             .setTitle("✅ ਸੇਵ ਸਫਲ (File Saved Successfully)")
-            .setMessage("ਫਾਈਲ '${savedFile.name}' ਸਫ਼ਲਤਾਪੂਰਵਕ ਸੇਵ ਹੋ ਗਈ ਹੈ!\n\nਕੀ ਤੁਸੀਂ ਇਸ ਨਵੀਂ ਫਾਈਲ ਨੂੰ ਹੁਣੇ ਸ਼ੇਅਰ ਕਰਨਾ ਚਾਹੁੰਦੇ ਹੋ?")
+            .setMessage("ਫਾਈਲ '${savedFile.name}' ਸਫ਼ਲਤਾਪੂਰਵਕ Documents ਫੋਲਡਰ ਵਿੱਚ ਸੇਵ ਹੋ ਗਈ ਹੈ!\n\nਕੀ ਤੁਸੀਂ ਇਸ ਨਵੀਂ ਫਾਈਲ ਨੂੰ ਹੁਣੇ ਸ਼ੇਅਰ ਕਰਨਾ ਚਾਹੁੰਦੇ ਹੋ?")
             .setPositiveButton("📲 ਤੁਰੰਤ ਸ਼ੇਅਰ ਕਰੋ (Share File)") { _, _ ->
-                val mimeType = if (savedFile.name.endsWith(".csv", ignoreCase = true)) "text/csv" else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = mimeType
+                    type = "*/*"
                     putExtra(Intent.EXTRA_STREAM, fileUri)
                     clipData = android.content.ClipData.newUri(contentResolver, savedFile.name, fileUri)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -4589,23 +4658,45 @@ class ExcelViewerActivity : AppCompatActivity() {
         }
     }
 
+    private fun syncDataToWorkbook() {
+        val wb = workbook ?: return
+        try {
+            currentSheetsData.forEach { (sheetName, rowsData) ->
+                val sheet = wb.getSheet(sheetName) ?: wb.createSheet(sheetName)
+                rowsData.forEachIndexed { rIdx, rowList ->
+                    val row = sheet.getRow(rIdx) ?: sheet.createRow(rIdx)
+                    rowList.forEachIndexed { cIdx, cellVal ->
+                        val cleanVal = cellVal.stripStylePrefix()
+                        val cell = row.getCell(cIdx) ?: row.createCell(cIdx)
+                        setCellFromInput(cell, cleanVal)
+                    }
+                }
+            }
+            formulaEvaluator?.clearAllCachedResultValues()
+            wb.setForceFormulaRecalculation(true)
+        } catch (e: Throwable) {
+            e.printStackTrace()
+        }
+    }
+
     private fun shareExcelFile() {
         val wb = workbook
         if (wb != null) {
             try {
+                syncDataToWorkbook()
                 val isXls = wb is HSSFWorkbook
                 val extension = if (isXls) ".xls" else ".xlsx"
-                val mime = if (isXls) "application/vnd.ms-excel" else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 val safeBase = currentFileName.substringBeforeLast('.', "Spreadsheet").replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "Spreadsheet" }
-                val file = File(cacheDir, "${safeBase}_shared$extension")
+                val file = File(cacheDir, "${safeBase}_edited$extension")
                 file.outputStream().use { wb.write(it) }
                 val contentUri = FileProvider.getUriForFile(this, "${applicationContext.packageName}.fileprovider", file)
                 val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = mime
+                    type = "*/*"
                     putExtra(Intent.EXTRA_STREAM, contentUri)
+                    clipData = android.content.ClipData.newUri(contentResolver, file.name, contentUri)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
-                startActivity(Intent.createChooser(shareIntent, "Excel ਫਾਈਲ ਸ਼ੇਅਰ ਕਰੋ"))
+                startActivity(Intent.createChooser(shareIntent, "Excel ਫਾਈਲ ਸ਼ੇਅਰ ਕਰੋ (Share Excel File)"))
             } catch (e: Throwable) {
                 Toast.makeText(this, "ਸ਼ੇਅਰ ਕਰਨ ਵਿੱਚ ਗਲਤੀ: ${e.message}", Toast.LENGTH_LONG).show()
             }
@@ -4618,7 +4709,7 @@ class ExcelViewerActivity : AppCompatActivity() {
             try {
                 val csvContent = exportToCsvString(activeData)
                 val baseName = currentFileName.replace(".xlsx", "").replace(".xls", "").replace(".csv", "").trim()
-                val sharedFileName = "Excel_${if (baseName.isNotEmpty()) baseName else "Spreadsheet"}.csv"
+                val sharedFileName = "Excel_${if (baseName.isNotEmpty()) baseName else "Spreadsheet"}_edited.csv"
                 val file = File(cacheDir, sharedFileName)
                 file.writeText(csvContent, Charsets.UTF_8)
 
@@ -4629,8 +4720,9 @@ class ExcelViewerActivity : AppCompatActivity() {
                 )
 
                 val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/csv"
+                    type = "*/*"
                     putExtra(Intent.EXTRA_STREAM, uri)
+                    clipData = android.content.ClipData.newUri(contentResolver, file.name, uri)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
                 startActivity(Intent.createChooser(shareIntent, "Excel / CSV ਫਾਈਲ ਸ਼ੇਅਰ ਕਰੋ"))
@@ -5299,11 +5391,10 @@ class ExcelViewerActivity : AppCompatActivity() {
                             }
 
                             val styleColor = if (styleIdx >= 0) stylesMap[styleIdx] else null
-                            if (styleColor != null) {
+                            if (styleColor?.bgColorHex != null) {
                                 val bg = styleColor.bgColorHex.orEmpty()
-                                val fg = styleColor.fontColorHex.orEmpty()
-                                if (bg.isNotEmpty() || fg.isNotEmpty()) {
-                                    resolvedVal = "[[STYLE:$bg:$fg]]$resolvedVal"
+                                if (bg.isNotEmpty()) {
+                                    sheetCellColorsMap.getOrPut(sheetName) { mutableMapOf() }[Pair(rIdx, cIdx)] = bg
                                 }
                             }
 
@@ -5389,20 +5480,36 @@ class ExcelViewerActivity : AppCompatActivity() {
     }
 
     private fun String.stripStylePrefix(): String {
-        var str = this
-        if (str.startsWith("[[STYLE:")) {
-            val closeIdx = str.indexOf("]]")
-            if (closeIdx != -1) str = str.substring(closeIdx + 2)
+        var s = this.trim()
+        while (s.isNotEmpty()) {
+            if (s.startsWith("[STYLE:") || s.startsWith("[[STYLE:") || s.startsWith("[STYLE::") || s.contains("STYLE:")) {
+                val endIdx = s.indexOf("]")
+                if (endIdx != -1) {
+                    var next = endIdx + 1
+                    if (s.length > next && s[next] == ']') next++
+                    s = s.substring(next).trim()
+                    continue
+                }
+            }
+            if (s.startsWith("{") && s.contains("}")) {
+                val endIdx = s.indexOf("}")
+                if (endIdx != -1) {
+                    var next = endIdx + 1
+                    if (s.length >= next + 2 && s.substring(next, next + 2) == "||") next += 2
+                    s = s.substring(next).trim()
+                    continue
+                }
+            }
+            if (s.startsWith("(") && s.contains(")")) {
+                val endIdx = s.indexOf(")")
+                if (endIdx != -1) {
+                    s = s.substring(endIdx + 1).trim()
+                    continue
+                }
+            }
+            break
         }
-        if (str.startsWith("{") && str.contains("}||")) {
-            val closeIdx = str.indexOf("}||")
-            if (closeIdx != -1) str = str.substring(closeIdx + 3)
-        }
-        if (str.startsWith("(:") || str.startsWith("(#") || str.startsWith("(")) {
-            val closeIdx = str.indexOf(")")
-            if (closeIdx != -1) str = str.substring(closeIdx + 1)
-        }
-        return str
+        return s
     }
 
     private fun escapeHtml(value: String): String = value.replace("&", "&amp;").replace("<", "&lt;")

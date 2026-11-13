@@ -98,12 +98,20 @@ class SettingsFragment : PreferenceFragmentCompat() {
         }
     }
 
+    override fun onPreferenceTreeClick(preference: Preference): Boolean {
+        refreshKeyboard()
+        return super.onPreferenceTreeClick(preference)
+    }
+
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         setPreferencesFromResource(R.xml.keyboard_preferences, rootKey)
+
+        setupAllPreferenceListeners(preferenceScreen)
 
         val timezonePreference = findPreference<ListPreference>("pref_widget_timezone")
         timezonePreference?.onPreferenceChangeListener = Preference.OnPreferenceChangeListener { _, _ ->
             updateCalendarWidget()
+            refreshKeyboard()
             true
         }
 
@@ -116,6 +124,7 @@ class SettingsFragment : PreferenceFragmentCompat() {
                     openPicker()
                 }
             }
+            refreshKeyboard()
             true
         }
 
@@ -147,6 +156,24 @@ class SettingsFragment : PreferenceFragmentCompat() {
         findPreference<Preference>("pref_privacy_policy")?.onPreferenceClickListener = Preference.OnPreferenceClickListener {
             startActivity(Intent(requireContext(), PrivacyPolicyActivity::class.java))
             true
+        }
+    }
+
+    private fun setupAllPreferenceListeners(group: androidx.preference.PreferenceGroup) {
+        for (i in 0 until group.preferenceCount) {
+            val pref = group.getPreference(i)
+            if (pref is androidx.preference.PreferenceGroup) {
+                setupAllPreferenceListeners(pref)
+            } else {
+                val existingListener = pref.onPreferenceChangeListener
+                pref.onPreferenceChangeListener = Preference.OnPreferenceChangeListener { preference, newValue ->
+                    val ok = existingListener?.onPreferenceChange(preference, newValue) ?: true
+                    if (ok) {
+                        view?.post { refreshKeyboard() }
+                    }
+                    true
+                }
+            }
         }
     }
 
@@ -238,7 +265,20 @@ class SettingsFragment : PreferenceFragmentCompat() {
     }
 
     private fun refreshKeyboard() {
-        val intent = Intent(ImeConstants.ACTION_SETTINGS_CHANGED)
-        requireContext().sendBroadcast(intent)
+        val context = context ?: return
+        val sharedPrefs = PreferenceManager.getDefaultSharedPreferences(context)
+        val intent = Intent(ImeConstants.ACTION_SETTINGS_CHANGED).apply {
+            setPackage(context.packageName)
+            for ((key, value) in sharedPrefs.all) {
+                when (value) {
+                    is Boolean -> putExtra(key, value)
+                    is Int -> putExtra(key, value)
+                    is Float -> putExtra(key, value)
+                    is Long -> putExtra(key, value)
+                    is String -> putExtra(key, value)
+                }
+            }
+        }
+        context.sendBroadcast(intent)
     }
 }

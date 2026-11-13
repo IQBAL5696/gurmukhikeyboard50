@@ -130,9 +130,8 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:background="@android:color/transparent"
-                            android:keyPreviewLayout="@layout/small_key_preview"
-                            android:popupLayout="@layout/keyboard_popup_layout"
-                            android:keyPreviewHeight="50dp" />
+                            android:keyBackground="@android:color/transparent"
+                            android:popupLayout="@layout/keyboard_popup_layout" />
                     </FrameLayout>
                 </LinearLayout>
 

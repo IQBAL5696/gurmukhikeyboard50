@@ -8,6 +8,7 @@ import android.inputmethodservice.Keyboard
 import androidx.core.content.ContextCompat
 import androidx.preference.PreferenceManager
 
+@Suppress("DEPRECATION")
 class MyKeyboard : Keyboard {
 
     private val mContext: Context
@@ -34,51 +35,100 @@ class MyKeyboard : Keyboard {
     fun applyCustomLayout() {
         val sharedPreferences = PreferenceManager.getDefaultSharedPreferences(mContext)
         val keyHeightPercent = sharedPreferences.getInt(ImeConstants.PREF_KEY_HEIGHT, 100)
+        val keyGapDp = sharedPreferences.getInt(ImeConstants.PREF_KEY_GAP, 4)
+        val customGapPx = (keyGapDp * mContext.resources.displayMetrics.density).toInt()
         val screenWidth = mContext.resources.displayMetrics.widthPixels
+        val targetWidth = if (minWidth > 0) minWidth else screenWidth
         val scaleFactor = keyHeightPercent / 100f
-        
-        val rows = keys.groupBy { it.y }
+
+        // Side inset/margin to keep keys comfortably away from phone screen edges
+        val sidePaddingPx = (6 * mContext.resources.displayMetrics.density).toInt()
+        val usableWidth = (targetWidth - (2 * sidePaddingPx)).coerceAtLeast(0)
+
+        val rows = keys.groupBy { (it as? MyKey)?.originalY ?: it.y }
         val sortedY = rows.keys.sorted()
-        
+
         var currentY = 0
         var lastOriginalY = sortedY.firstOrNull() ?: 0
 
+        // Standard letter key width derived from a 10-key row
+        val totalGaps10 = 9 * customGapPx
+        val available10 = (usableWidth - totalGaps10).coerceAtLeast(0)
+        val standardKeyWidth = available10 / 10
+        val extraPixels10 = available10 % 10
+
         for ((index, y) in sortedY.withIndex()) {
-            val rowKeys = rows[y]?.sortedBy { it.x } ?: continue
-            
+            val rowKeys = rows[y]?.sortedBy { (it as? MyKey)?.originalX ?: it.x } ?: continue
+
             val rowSpacing = y - lastOriginalY
             currentY += (rowSpacing * scaleFactor).toInt()
             lastOriginalY = y
 
             val firstKeyInRow = rowKeys[0]
-            val newHeight = (firstKeyInRow.height * scaleFactor).toInt()
-            
-            // Apply 5% gap ONLY to Row 3 (Index 2)
-            val isHomeRow = index == 2 && rowKeys.size == 9
-            
-            var currentX = 0
-            for (key in rowKeys) {
-                key.height = newHeight
-                key.y = currentY
-                
-                if (isHomeRow) {
-                    if (key == firstKeyInRow) {
-                        // Force 5% initial gap for the middle row
-                        currentX = (screenWidth * 0.05).toInt()
+            val origHeight = (firstKeyInRow as? MyKey)?.originalHeight ?: firstKeyInRow.height
+            val newHeight = (origHeight * scaleFactor).toInt()
+
+            val numKeys = rowKeys.size
+            val totalGapsWidth = if (numKeys > 1) (numKeys - 1) * customGapPx else 0
+
+            if (numKeys == 10 && index < 2) {
+                // Top 2 letter/number rows (10 keys): distribute across usableWidth with side margin
+                var currentX = sidePaddingPx
+                for ((keyIndex, key) in rowKeys.withIndex()) {
+                    key.height = newHeight
+                    key.y = currentY
+                    key.width = standardKeyWidth + if (keyIndex < extraPixels10) 1 else 0
+                    key.gap = if (keyIndex == 0) 0 else customGapPx
+                    key.x = currentX
+                    currentX += key.width + customGapPx
+                }
+            } else if (numKeys == 9 && index == 2) {
+                // Row 3 (Home row with 9 keys): EVERY key gets standardKeyWidth and is centered!
+                val totalRowWidth = 9 * standardKeyWidth + 8 * customGapPx
+                val startX = sidePaddingPx + ((usableWidth - totalRowWidth) / 2).coerceAtLeast(0)
+
+                var currentX = startX
+                for ((keyIndex, key) in rowKeys.withIndex()) {
+                    key.height = newHeight
+                    key.y = currentY
+                    key.width = standardKeyWidth
+                    key.gap = if (keyIndex == 0) 0 else customGapPx
+                    key.x = currentX
+                    currentX += standardKeyWidth + customGapPx
+                }
+            } else {
+                // Other rows (Shift row, Bottom row, Numpad, etc.)
+                val availableWidth = (usableWidth - totalGapsWidth).coerceAtLeast(0)
+                val totalOrigWidth = rowKeys.sumOf { (it as? MyKey)?.originalWidth ?: it.width }
+                if (totalOrigWidth > 0) {
+                    for (key in rowKeys) {
+                        val origW = (key as? MyKey)?.originalWidth ?: key.width
+                        val scaledW = (origW.toLong() * availableWidth / totalOrigWidth).toInt()
+                        key.width = scaledW.coerceAtLeast(1)
                     }
-                    key.x = currentX + key.gap
-                    currentX = key.x + key.width
-                } else {
-                    // For all other rows (including the 4th row), 
-                    // we keep the XML-defined horizontal positioning.
+                }
+
+                val calculatedKeysWidth = rowKeys.sumOf { it.width }
+                val totalRowWidth = calculatedKeysWidth + totalGapsWidth
+                val startX = sidePaddingPx + ((usableWidth - totalRowWidth) / 2).coerceAtLeast(0)
+
+                var currentX = startX
+                for ((keyIndex, key) in rowKeys.withIndex()) {
+                    key.height = newHeight
+                    key.y = currentY
+                    key.gap = if (keyIndex == 0) 0 else customGapPx
+                    key.x = currentX
+                    currentX += key.width + customGapPx
                 }
             }
         }
 
         val lastRowY = sortedY.lastOrNull() ?: 0
         val lastRowKeys = rows[lastRowY]
-        if (lastRowKeys != null && lastRowKeys.isNotEmpty()) {
-            mRecalculatedHeight = currentY + (lastRowKeys[0].height)
+        if (!lastRowKeys.isNullOrEmpty()) {
+            val firstInLast = lastRowKeys[0]
+            val lastHeight = (firstInLast as? MyKey)?.originalHeight ?: firstInLast.height
+            mRecalculatedHeight = currentY + (lastHeight * scaleFactor).toInt()
         } else {
             mRecalculatedHeight = currentY
         }
@@ -112,13 +162,13 @@ class MyKeyboard : Keyboard {
         val attributes = parser.let { res.obtainAttributes(it, R.styleable.MyKey) }
         key.shiftedCode = attributes.getInteger(R.styleable.MyKey_shiftedCode, 0)
         key.forPackage = attributes.getString(R.styleable.MyKey_forPackage)
-        
+
         // Capture original state again to be absolutely sure
         if (key.codes.isNotEmpty()) {
             key.originalCode = key.codes[0]
         }
         key.originalLabel = key.label
-        
+
         attributes.recycle()
         return key
     }
@@ -140,7 +190,7 @@ class MyKeyboard : Keyboard {
             val myKey = key as? MyKey ?: continue
             // Relaxed check: as long as it's a MyKey, we attempt to handle it if it has a shiftedCode
             if (myKey.codes.isEmpty()) continue
-            
+
             // Fix: Ensure originalCode and originalLabel are captured
             if (myKey.originalCode == 0) {
                 myKey.originalCode = myKey.codes[0]
