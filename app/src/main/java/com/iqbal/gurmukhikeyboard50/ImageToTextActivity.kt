@@ -87,6 +87,11 @@ class ImageToTextActivity : AppCompatActivity() {
 
     // ✅ ML Kit OCR (supports Gurmukhi text)
     private fun recognizePunjabiText(imageBitmap: Bitmap) {
+        try {
+            com.google.mlkit.common.sdkinternal.MlKitContext.initializeIfNeeded(this)
+        } catch (e: Exception) {
+            Log.e("ImageToTextActivity", "Failed to initialize MlKitContext", e)
+        }
         progressBar.visibility = View.VISIBLE
         val image = InputImage.fromBitmap(imageBitmap, 0)
         val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)

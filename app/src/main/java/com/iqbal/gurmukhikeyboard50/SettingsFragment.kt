@@ -148,10 +148,7 @@ class SettingsFragment : PreferenceFragmentCompat() {
             true
         }
 
-        findPreference<Preference>("pref_toolbar_settings")?.onPreferenceClickListener = Preference.OnPreferenceClickListener {
-            startActivity(Intent(requireContext(), TopRowSettingsActivity::class.java))
-            true
-        }
+
 
         findPreference<Preference>("pref_privacy_policy")?.onPreferenceClickListener = Preference.OnPreferenceClickListener {
             startActivity(Intent(requireContext(), PrivacyPolicyActivity::class.java))

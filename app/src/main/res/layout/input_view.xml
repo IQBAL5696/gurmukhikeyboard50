@@ -3,24 +3,32 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/keyboard_input_container"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:clipChildren="false"
+    android:clipToPadding="false">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        android:clipChildren="false"
+        android:clipToPadding="false">
 
         <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content">
+            android:layout_height="wrap_content"
+            android:clipChildren="false"
+            android:clipToPadding="false">
 
             <LinearLayout
                 android:id="@+id/one_handed_container"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
-                android:weightSum="100">
+                android:weightSum="100"
+                android:clipChildren="false"
+                android:clipToPadding="false">
 
                 <LinearLayout
                     android:id="@+id/one_handed_spacer_left"
@@ -55,7 +63,9 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="100"
                     android:orientation="vertical"
-                    android:background="@android:color/transparent">
+                    android:background="@android:color/transparent"
+                    android:clipChildren="false"
+                    android:clipToPadding="false">
 
                     <include
                         android:id="@+id/translation_panel_container"
@@ -75,8 +85,10 @@
 
                     <!-- Shared Row for Toolbar and Suggestions (Standardized 40dp) -->
                     <FrameLayout
+                        android:id="@+id/top_toolbar_container"
                         android:layout_width="match_parent"
                         android:layout_height="40dp"
+                        android:elevation="0dp"
                         android:background="@android:color/transparent">
 
                         <include
@@ -92,19 +104,20 @@
                             android:layout_height="match_parent"
                             android:visibility="gone" />
 
+                        <include
+                            android:id="@+id/expanded_top_row_container"
+                            layout="@layout/expanded_top_row_container"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:visibility="gone" />
+
                     </FrameLayout>
 
                     <View
+                        android:id="@+id/top_toolbar_divider"
                         android:layout_width="match_parent"
                         android:layout_height="1dp"
-                        android:background="#33CCCCCC" />
-
-                    <include
-                        android:id="@+id/expanded_top_row_container"
-                        layout="@layout/expanded_top_row_container"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:visibility="gone" />
+                        android:background="@android:color/transparent" />
 
                     <!-- KaarView (Ik Onkar) Display Area -->
                     <FrameLayout
@@ -121,14 +134,21 @@
                     </FrameLayout>
 
                     <FrameLayout
+                        android:id="@+id/keyboard_view_parent"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
+                        android:elevation="20dp"
+                        android:clipChildren="false"
+                        android:clipToPadding="false"
                         android:background="@android:color/transparent">
                         <com.iqbal.gurmukhikeyboard50.MyKeyboardView
                             android:id="@+id/keyboardView"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:elevation="20dp"
+                            android:clipChildren="false"
+                            android:clipToPadding="false"
                             android:background="@android:color/transparent"
                             android:keyBackground="@android:color/transparent"
                             android:popupLayout="@layout/keyboard_popup_layout" />

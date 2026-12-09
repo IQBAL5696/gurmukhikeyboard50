@@ -2652,12 +2652,14 @@ class ExcelViewerActivity : AppCompatActivity() {
                                 "var tR=parseInt(tgtCell.getAttribute('data-r'),10),tC=parseInt(tgtCell.getAttribute('data-c'),10);" +
                                 "var minR=Math.min(sR,tR),maxR=Math.max(sR,tR);" +
                                 "var minC=Math.min(sC,tC),maxC=Math.max(sC,tC);" +
-                                "if(selectedCells.size>0){selectedCells.forEach(function(c){" +
+                                "selectedCells.forEach(function(c){" +
                                 "var r=parseInt(c.getAttribute('data-r'),10),col=parseInt(c.getAttribute('data-c'),10);" +
-                                "if(!isNaN(r)&&!isNaN(col)){if(r<minR)minR=r;if(r>maxR)maxR=r;if(col<minC)minC=col;if(col>maxC)maxC=col;}});}" +
-                                "selectedCells.forEach(function(c){c.classList.remove('selected-cell');});selectedCells.clear();" +
+                                "if(!isNaN(r)&&!isNaN(col)){" +
+                                "if(r<minR||r>maxR||col<minC||col>maxC){" +
+                                "c.classList.remove('selected-cell');selectedCells.delete(c);}}});" +
                                 "for(var r=minR;r<=maxR;r++){for(var c=minC;c<=maxC;c++){" +
-                                "var cell=getCellByPos(r,c);if(cell){cell.classList.add('selected-cell');selectedCells.add(cell);}}}}"
+                                "var cell=getCellByPos(r,c);if(cell){cell.classList.add('selected-cell');selectedCells.add(cell);}}}" +
+                                "calculateAndNotifySilent();}"
                     )
 
                     sb.append(
@@ -4610,22 +4612,37 @@ class ExcelViewerActivity : AppCompatActivity() {
         }
     }
 
+    private fun getMimeTypeForFile(file: File): String {
+        val name = file.name.lowercase(Locale.ROOT)
+        return when {
+            name.endsWith(".pdf") -> "application/pdf"
+            name.endsWith(".xlsx") -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            name.endsWith(".xls") -> "application/vnd.ms-excel"
+            name.endsWith(".csv") -> "text/csv"
+            name.endsWith(".png") -> "image/png"
+            name.endsWith(".jpg") || name.endsWith(".jpeg") -> "image/jpeg"
+            else -> "application/octet-stream"
+        }
+    }
+
     private fun showSaveSuccessAndShareDialog(savedFile: File) {
         val cacheShareFile = File(cacheDir, savedFile.name)
         try { savedFile.copyTo(cacheShareFile, overwrite = true) } catch (_: Throwable) {}
 
+        val targetFile = if (cacheShareFile.exists() && cacheShareFile.length() > 0L) cacheShareFile else savedFile
         val fileUri = androidx.core.content.FileProvider.getUriForFile(
             this,
             "${applicationContext.packageName}.fileprovider",
-            if (cacheShareFile.exists()) cacheShareFile else savedFile
+            targetFile
         )
+        val mimeType = getMimeTypeForFile(targetFile)
 
         AlertDialog.Builder(this)
             .setTitle("✅ ਸੇਵ ਸਫਲ (File Saved Successfully)")
             .setMessage("ਫਾਈਲ '${savedFile.name}' ਸਫ਼ਲਤਾਪੂਰਵਕ Documents ਫੋਲਡਰ ਵਿੱਚ ਸੇਵ ਹੋ ਗਈ ਹੈ!\n\nਕੀ ਤੁਸੀਂ ਇਸ ਨਵੀਂ ਫਾਈਲ ਨੂੰ ਹੁਣੇ ਸ਼ੇਅਰ ਕਰਨਾ ਚਾਹੁੰਦੇ ਹੋ?")
             .setPositiveButton("📲 ਤੁਰੰਤ ਸ਼ੇਅਰ ਕਰੋ (Share File)") { _, _ ->
                 val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = "*/*"
+                    type = mimeType
                     putExtra(Intent.EXTRA_STREAM, fileUri)
                     clipData = android.content.ClipData.newUri(contentResolver, savedFile.name, fileUri)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -4690,8 +4707,9 @@ class ExcelViewerActivity : AppCompatActivity() {
                 val file = File(cacheDir, "${safeBase}_edited$extension")
                 file.outputStream().use { wb.write(it) }
                 val contentUri = FileProvider.getUriForFile(this, "${applicationContext.packageName}.fileprovider", file)
+                val mimeType = getMimeTypeForFile(file)
                 val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = "*/*"
+                    type = mimeType
                     putExtra(Intent.EXTRA_STREAM, contentUri)
                     clipData = android.content.ClipData.newUri(contentResolver, file.name, contentUri)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -4718,9 +4736,10 @@ class ExcelViewerActivity : AppCompatActivity() {
                     "${applicationContext.packageName}.fileprovider",
                     file
                 )
+                val mimeType = getMimeTypeForFile(file)
 
                 val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = "*/*"
+                    type = mimeType
                     putExtra(Intent.EXTRA_STREAM, uri)
                     clipData = android.content.ClipData.newUri(contentResolver, file.name, uri)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

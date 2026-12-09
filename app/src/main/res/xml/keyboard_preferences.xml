@@ -17,7 +17,7 @@
             android:title="Vibration Intensity (ਵਾਇਬਰੇਸ਼ਨ ਤੀਬਰਤਾ)"
             android:max="100"
             app:min="1"
-            android:defaultValue="30"
+            android:defaultValue="20"
             app:showSeekBarValue="true"
             android:dependency="vibrate_on_keypress" />
 
@@ -32,7 +32,7 @@
             android:title="Sound Volume (ਆਵਾਜ਼ ਦਾ ਪੱਧਰ)"
             android:max="100"
             app:min="1"
-            android:defaultValue="50"
+            android:defaultValue="20"
             app:showSeekBarValue="true"
             android:dependency="sound_on_keypress" />
 
@@ -118,7 +118,7 @@
             android:title="Transparency Level"
             android:max="255"
             app:min="50"
-            android:defaultValue="200"
+            android:defaultValue="255"
             app:showSeekBarValue="true"
             android:dependency="pref_use_key_transparency" />
 
@@ -164,6 +164,12 @@
             app:showSeekBarValue="true"
             android:summary="ਨੇਵੀਗੇਸ਼ਨ ਬਟਨਾਂ ਤੋਂ ਬਚਣ ਲਈ ਹੇਠਾਂ ਖਾਲੀ ਥਾਂ ਵਧਾਓ" />
 
+        <SwitchPreferenceCompat
+            android:key="pref_hide_top_number_row"
+            android:title="Hide 1st Row of Keys (ਕੀਬੋਰਡ ਦੀ ਪਹਿਲੀ ਲਾਈਨ ਛੁਪਾਓ)"
+            android:summary="ਨੰਬਰ/ਅੱਖਰਾਂ ਦੀ ਪਹਿਲੀ ਲਾਈਨ ਛੁਪਾ ਕੇ ਸਕ੍ਰੀਨ 'ਤੇ ਥਾਂ ਵਧਾਓ"
+            android:defaultValue="false" />
+
     </PreferenceCategory>
 
     <PreferenceCategory
@@ -174,11 +180,6 @@
             android:key="pref_manage_shortcuts"
             android:title="Manage Custom Shortcuts (ਸ਼ੌਰਟਕਟ)"
             android:summary="ਆਪਣੇ ਪਸੰਦੀਦਾ ਸ਼ੌਰਟਕਟ ਸੈੱਟ ਕਰੋ" />
-
-        <Preference
-            android:key="pref_toolbar_settings"
-            android:title="Toolbar Pinned Icons (ਟੂਲਬਾਰ ਆਈਕਨ)"
-            android:summary="ਟੂਲਬਾਰ ਵਿੱਚ ਦਿਖਾਏ ਜਾਣ ਵਾਲੇ ਆਈਕਨ ਚੁਣੋ" />
 
     </PreferenceCategory>
 

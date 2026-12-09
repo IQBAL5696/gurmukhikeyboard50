@@ -23,6 +23,7 @@ object ImeConstants {
     const val KEYCODE_NITNEM = -110
     const val KEYCODE_CALCULATOR = -111
     const val KEYCODE_PHRASES = -112
+    const val KEYCODE_HIDE_TOP_ROWS = -113
     const val KEYCODE_SWITCH_TO_SYMBOLS = -133
     const val KEYCODE_NUMPAD_SWITCH = -140
 
@@ -42,6 +43,7 @@ object ImeConstants {
     const val PREF_AI_API_KEY = "pref_ai_api_key"
     const val PREF_SHOW_INLINE_SUGGESTIONS = "pref_show_inline_suggestions"
     const val PREF_BOTTOM_MARGIN = "pref_bottom_margin"
+    const val PREF_HIDE_TOP_NUMBER_ROW = "pref_hide_top_number_row"
 
     const val ACTION_SETTINGS_CHANGED = "com.iqbal.gurmukhikeyboard50.SETTINGS_CHANGED"
 }

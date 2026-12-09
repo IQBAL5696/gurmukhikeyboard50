@@ -67,6 +67,7 @@ class OCRActivity : AppCompatActivity() {
 
     private fun recognizeTextFromImage(uri: Uri) {
         try {
+            com.google.mlkit.common.sdkinternal.MlKitContext.initializeIfNeeded(this)
             val image = InputImage.fromFilePath(this, uri)
             val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
             recognizer.process(image)

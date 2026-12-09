@@ -13,6 +13,7 @@ import android.os.VibratorManager
 import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
+import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.HorizontalScrollView
@@ -326,7 +327,7 @@ class CalculatorPanel(private val context: Context, private val onDismiss: () ->
 
     private fun showGeometryMenuDialog() {
         val groups = arrayOf("Algebra & Sequences", "Trigonometry", "2D Shapes", "3D Shapes", "Coordinate & Analytical", "Advanced Triangles", "Calculus & Analysis", "Statistics & Probability", "Finance & Business", "Higher Math & Engineering", "Advanced Physics & Quantum", "College Physics & Chemistry")
-        AlertDialog.Builder(context)
+        val dialog = AlertDialog.Builder(context)
             .setTitle("Formula Library")
             .setItems(groups) { _, which ->
                 when (which) {
@@ -344,16 +345,18 @@ class CalculatorPanel(private val context: Context, private val onDismiss: () ->
                     11 -> showSubCategoryDialog("College Physics & Chemistry", arrayOf("Newton's 2nd Law (F=ma)", "Ideal Gas (Find P)", "Ideal Gas (Find V)", "Gibbs Free Energy", "Nernst Equation", "Arrhenius Equation"))
                 }
             }
-            .show()
+            .create()
+        showDialog(dialog)
     }
 
     private fun showSubCategoryDialog(title: String, items: Array<String>) {
-        AlertDialog.Builder(context)
+        val dialog = AlertDialog.Builder(context)
             .setTitle(title)
             .setItems(items) { _, which ->
                 showShapeFormulaDialog(items[which])
             }
-            .show()
+            .create()
+        showDialog(dialog)
     }
 
     private fun showShapeFormulaDialog(shape: String) {
@@ -551,7 +554,7 @@ class CalculatorPanel(private val context: Context, private val onDismiss: () ->
             else -> emptyArray()
         }
 
-        AlertDialog.Builder(context)
+        val dialog = AlertDialog.Builder(context)
             .setTitle("$shape Formulas")
             .setItems(formulas) { _, which ->
                 val fullFormula = formulas[which]
@@ -560,7 +563,8 @@ class CalculatorPanel(private val context: Context, private val onDismiss: () ->
                 
                 showFormulaSolverDialog(shape, label, formula)
             }
-            .show()
+            .create()
+        showDialog(dialog)
     }
 
     private fun showFormulaSolverDialog(shape: String, label: String, formula: String) {
@@ -617,7 +621,8 @@ class CalculatorPanel(private val context: Context, private val onDismiss: () ->
             showGraphDialog()
         }
 
-        builder.setNegativeButton("Cancel", null).show()
+        val dialog = builder.setNegativeButton("Cancel", null).create()
+        showDialog(dialog)
     }
 
     private fun calculateFromFormula(expression: String, label: String) {
@@ -1213,7 +1218,7 @@ class CalculatorPanel(private val context: Context, private val onDismiss: () ->
         }
 
         closeBtn.setOnClickListener { dialog.dismiss() }
-        dialog.show()
+        showDialog(dialog)
     }
 
     private fun showQuickSettingsDialog() {
@@ -1276,7 +1281,7 @@ class CalculatorPanel(private val context: Context, private val onDismiss: () ->
 
         btnDone.setOnClickListener { dialog.dismiss() }
 
-        dialog.show()
+        showDialog(dialog)
     }
 
     private fun applyCalculatorTheme() {
@@ -1397,6 +1402,40 @@ class CalculatorPanel(private val context: Context, private val onDismiss: () ->
             val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
             val volume = prefs.getInt("sound_volume", 5) / 100f
             audioManager.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD, volume)
+        }
+    }
+
+    private fun showDialog(dialog: AlertDialog) {
+        try {
+            if (context !is android.app.Activity) {
+                var imeService: android.inputmethodservice.InputMethodService? = null
+                if (context is android.inputmethodservice.InputMethodService) {
+                    imeService = context
+                } else if (context is android.content.ContextWrapper) {
+                    var base = context.baseContext
+                    while (base is android.content.ContextWrapper) {
+                        if (base is android.inputmethodservice.InputMethodService) {
+                            imeService = base
+                            break
+                        }
+                        base = base.baseContext
+                    }
+                }
+
+                if (imeService != null) {
+                    val token = imeService.window?.window?.decorView?.windowToken ?: imeService.window?.window?.attributes?.token
+                    if (token != null) {
+                        val lp = WindowManager.LayoutParams()
+                        lp.copyFrom(dialog.window?.attributes)
+                        lp.type = WindowManager.LayoutParams.TYPE_INPUT_METHOD
+                        lp.token = token
+                        dialog.window?.attributes = lp
+                    }
+                }
+            }
+            dialog.show()
+        } catch (e: Exception) {
+            android.util.Log.e("CalculatorPanel", "Error showing dialog", e)
         }
     }
 }

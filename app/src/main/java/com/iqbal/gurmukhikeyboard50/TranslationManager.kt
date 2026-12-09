@@ -218,6 +218,11 @@ class TranslationManager(private val context: Context) : Closeable {
     }
 
     private fun translateWithMLKit(text: String, outputView: TextView?) {
+        try {
+            com.google.mlkit.common.sdkinternal.MlKitContext.initializeIfNeeded(context)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to initialize MlKitContext", e)
+        }
         val options = TranslatorOptions.Builder()
             .setSourceLanguage(sourceLanguage.code)
             .setTargetLanguage(targetLanguage.code)

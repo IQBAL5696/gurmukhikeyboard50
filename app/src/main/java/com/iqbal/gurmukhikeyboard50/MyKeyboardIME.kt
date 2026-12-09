@@ -104,6 +104,11 @@ import android.util.Log; import android.util.TypedValue; import android.view.*; 
     @RequiresApi(Build.VERSION_CODES.O)
     override fun onCreate() {
         super.onCreate()
+        try {
+            com.google.mlkit.common.sdkinternal.MlKitContext.initializeIfNeeded(this)
+        } catch (e: Exception) {
+            Log.e("MyKeyboardIME", "Failed to initialize MlKitContext", e)
+        }
         sharedPreferences = PreferenceManager.getDefaultSharedPreferences(this)
         sharedPreferences.registerOnSharedPreferenceChangeListener(this)
         keyboardManager = KeyboardManager(this, sharedPreferences)
@@ -209,6 +214,11 @@ import android.util.Log; import android.util.TypedValue; import android.view.*; 
         kv?.setOnKeyboardActionListener(keyboardActionListener)
         customizeTopRowButtons(themedContext)
 
+        val keyboardViewParent = root.findViewById<View>(R.id.keyboard_view_parent)
+        keyboardViewParent?.bringToFront()
+        ViewCompat.setElevation(keyboardViewParent ?: root, 20f)
+        kv?.let { ViewCompat.setElevation(it, 20f) }
+
         nanakshahiCalendarPanel = NanakshahiCalendarPanel(themedContext, { switchPanel(ImeConstants.PANEL_KEYBOARD) }, { dateStr -> currentInputConnection?.commitText(dateStr, 1) })
         (nanakshahiCalendarPanelContainer as? FrameLayout)?.addView(nanakshahiCalendarPanel?.view)
 
@@ -221,6 +231,11 @@ import android.util.Log; import android.util.TypedValue; import android.view.*; 
         setupPhrasesPanel(themedContext)
         setupExpandedTopRow(themedContext)
         setupNitnemPanel(themedContext)
+        val shouldHide1stRow = sharedPreferences.getBoolean(ImeConstants.PREF_HIDE_TOP_NUMBER_ROW, false)
+        (kv?.keyboard as? MyKeyboard)?.let { kb ->
+            kb.hideFirstRow = shouldHide1stRow
+            kb.applyCustomLayout()
+        }
         applyPanelVisibility(currentPanel, animate = false)
         applyOneHandedMode()
         applyCustomBackground()
@@ -295,6 +310,15 @@ import android.util.Log; import android.util.TypedValue; import android.view.*; 
             if (typedValue.type >= TypedValue.TYPE_FIRST_COLOR_INT && typedValue.type <= TypedValue.TYPE_LAST_COLOR_INT) typedValue.data else android.graphics.Color.WHITE
         } else android.graphics.Color.WHITE
 
+        val toolbarBgColor = if (themedContext.theme.resolveAttribute(R.attr.functionalKeyBackground, typedValue, true)) {
+            if (typedValue.type >= TypedValue.TYPE_FIRST_COLOR_INT && typedValue.type <= TypedValue.TYPE_LAST_COLOR_INT) typedValue.data else bgColor
+        } else bgColor
+
+        val topToolbarContainer = keyboardInputContainer?.findViewById<View>(R.id.top_toolbar_container)
+        topToolbarContainer?.setBackgroundColor(toolbarBgColor)
+        fixedTopRowButtons?.setBackgroundColor(toolbarBgColor)
+        expandedTopRowContainer?.setBackgroundColor(toolbarBgColor)
+
         keyboardInputContainer?.setBackgroundColor(bgColor)
         translationPanelContainer?.setBackgroundColor(bgColor)
         nanakshahiCalendarPanelContainer?.setBackgroundColor(bgColor)
@@ -302,7 +326,6 @@ import android.util.Log; import android.util.TypedValue; import android.view.*; 
         emojiPanelContainer?.setBackgroundColor(bgColor)
         clipboardPanelLayout?.setBackgroundColor(bgColor)
         phrasesPanelContainer?.setBackgroundColor(bgColor)
-        expandedTopRowContainer?.setBackgroundColor(bgColor)
         aiAssistantPanelContainer?.setBackgroundColor(bgColor)
 
         val iconColor = if (themedContext.theme.resolveAttribute(R.attr.iconColor, typedValue, true)) {
@@ -563,24 +586,94 @@ import android.util.Log; import android.util.TypedValue; import android.view.*; 
 
     private fun customizeTopRowButtons(context: Context) {
         fixedTopRowButtons?.removeAllViews()
-        val pinnedSet = sharedPreferences.getStringSet(ImeConstants.PREF_TOOLBAR_PINNED_ITEMS, null)
-        val buttonOrder = if (pinnedSet == null || pinnedSet.isEmpty()) listOf(ImeConstants.KEYCODE_EMOJI, ImeConstants.KEYCODE_VOICE_INPUT, ImeConstants.KEYCODE_LANGUAGE_SWITCH, ImeConstants.KEYCODE_PHRASES, ImeConstants.KEYCODE_EXPANDED_MENU)
-        else pinnedSet.map { mapPreferenceValueToKeyCode(it) }.filter { it != 0 && it != ImeConstants.KEYCODE_SETTINGS && it != ImeConstants.KEYCODE_CALCULATOR && it != ImeConstants.KEYCODE_NITNEM && it != ImeConstants.KEYCODE_SWITCH_TO_NANAKSHAHI_CALENDAR_PANEL }.toMutableList()
-        val tv = TypedValue(); context.theme.resolveAttribute(R.attr.iconColor, tv, true); val iconColor = if (tv.type >= TypedValue.TYPE_FIRST_COLOR_INT && tv.type <= TypedValue.TYPE_LAST_COLOR_INT) tv.data else android.graphics.Color.BLACK
-        val inflater = LayoutInflater.from(context); val buttonHeight = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 32f, resources.displayMetrics).toInt()
-        for (keycode in buttonOrder) {
-            val config = getButtonConfig(keycode); if (config.first == 0) continue
-            val button = inflater.inflate(R.layout.top_row_button, fixedTopRowButtons, false) as ImageButton
-            val params = button.layoutParams as LinearLayout.LayoutParams; params.height = buttonHeight; button.layoutParams = params
-            button.setImageResource(config.first); button.imageTintList = ColorStateList.valueOf(iconColor); button.setOnClickListener { config.second() }; fixedTopRowButtons?.addView(button)
+
+        val defaultSet = setOf("emoji", "mic", "gurbani", "language_switch")
+        val pinnedSet = sharedPreferences.getStringSet(ImeConstants.PREF_TOOLBAR_PINNED_ITEMS, defaultSet) ?: defaultSet
+
+        val userPinnedKeycodes = pinnedSet.map { mapPreferenceValueToKeyCode(it) }
+            .filter { it != 0 && it != ImeConstants.KEYCODE_EXPANDED_MENU && it != ImeConstants.KEYCODE_HIDE_TOP_ROWS && it != ImeConstants.KEYCODE_SETTINGS && it != ImeConstants.KEYCODE_GURBANI_SEARCH && it != ImeConstants.KEYCODE_TRANSLATE }
+
+        // Top Fixed Row Button Order:
+        // 1. Far Left: 4-Squares Grid Box Icon (KEYCODE_EXPANDED_MENU -> ic_grid_apps)
+        // 2. Middle: Quick Icons (Emoji, Mic, Gurbani Player, Language Switch)
+        // 3. Far Right: Settings Gear Icon (KEYCODE_SETTINGS -> ic_settings)
+        val finalButtonList = mutableListOf<Int>()
+        finalButtonList.add(ImeConstants.KEYCODE_EXPANDED_MENU)
+
+        for (keycode in userPinnedKeycodes) {
+            if (!finalButtonList.contains(keycode)) {
+                finalButtonList.add(keycode)
+            }
         }
-        val settingsConfig = getButtonConfig(ImeConstants.KEYCODE_SETTINGS); val settingsButton = inflater.inflate(R.layout.top_row_button, fixedTopRowButtons, false) as ImageButton
-        val settingsParams = settingsButton.layoutParams as LinearLayout.LayoutParams; settingsParams.height = buttonHeight; settingsButton.layoutParams = settingsParams
-        settingsButton.setImageResource(settingsConfig.first); settingsButton.imageTintList = ColorStateList.valueOf(iconColor); settingsButton.setOnClickListener { settingsConfig.second() }; fixedTopRowButtons?.addView(settingsButton)
+
+        if (!finalButtonList.contains(ImeConstants.KEYCODE_EMOJI)) finalButtonList.add(ImeConstants.KEYCODE_EMOJI)
+        if (!finalButtonList.contains(ImeConstants.KEYCODE_VOICE_INPUT)) finalButtonList.add(ImeConstants.KEYCODE_VOICE_INPUT)
+        if (!finalButtonList.contains(ImeConstants.KEYCODE_GURBANI_PLAYER)) finalButtonList.add(ImeConstants.KEYCODE_GURBANI_PLAYER)
+        if (!finalButtonList.contains(ImeConstants.KEYCODE_LANGUAGE_SWITCH)) finalButtonList.add(ImeConstants.KEYCODE_LANGUAGE_SWITCH)
+
+        // Mandatory at end of top fixed row: Settings Gear Icon
+        finalButtonList.add(ImeConstants.KEYCODE_SETTINGS)
+
+        val tv = TypedValue()
+        context.theme.resolveAttribute(R.attr.iconColor, tv, true)
+        val iconColor = if (tv.type >= TypedValue.TYPE_FIRST_COLOR_INT && tv.type <= TypedValue.TYPE_LAST_COLOR_INT) tv.data else android.graphics.Color.BLACK
+
+        val inflater = LayoutInflater.from(context)
+        val buttonHeight = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 32f, resources.displayMetrics).toInt()
+
+        for (keycode in finalButtonList) {
+            val config = getButtonConfig(keycode)
+            if (config.first == 0) continue
+
+            val button = inflater.inflate(R.layout.top_row_button, fixedTopRowButtons, false) as ImageButton
+            val params = button.layoutParams as LinearLayout.LayoutParams
+            params.height = buttonHeight
+            button.layoutParams = params
+
+            button.setImageResource(config.first)
+            button.imageTintList = ColorStateList.valueOf(iconColor)
+
+            button.setOnClickListener { config.second() }
+            fixedTopRowButtons?.addView(button)
+        }
     }
 
-    private fun mapPreferenceValueToKeyCode(value: String): Int = when (value) { "translate" -> ImeConstants.KEYCODE_TRANSLATE; "emoji" -> ImeConstants.KEYCODE_EMOJI; "mic" -> ImeConstants.KEYCODE_VOICE_INPUT; "gurmukhi_search" -> ImeConstants.KEYCODE_GURBANI_SEARCH; "gurbani" -> ImeConstants.KEYCODE_GURBANI_PLAYER; "settings" -> ImeConstants.KEYCODE_SETTINGS; "calendar" -> ImeConstants.KEYCODE_SWITCH_TO_NANAKSHAHI_CALENDAR_PANEL; "nitnem" -> ImeConstants.KEYCODE_NITNEM; "phrases" -> ImeConstants.KEYCODE_PHRASES; "calculator" -> ImeConstants.KEYCODE_CALCULATOR; "language_switch" -> ImeConstants.KEYCODE_LANGUAGE_SWITCH; "expanded_menu" -> ImeConstants.KEYCODE_EXPANDED_MENU; else -> 0 }
-    private fun getButtonConfig(keycode: Int): Pair<Int, () -> Unit> { return when (keycode) { ImeConstants.KEYCODE_EMOJI -> R.drawable.ic_emoji to { keyboardActionListener.onKey(ImeConstants.KEYCODE_EMOJI, null) }; ImeConstants.KEYCODE_GURBANI_PLAYER -> { val icon = if (isGurbaniPlayerPlaying) R.drawable.ic_pause else R.drawable.ic_play; icon to { toggleGurbaniPlayer() } }; ImeConstants.KEYCODE_VOICE_INPUT -> R.drawable.ic_mic to { keyboardActionListener.onKey(ImeConstants.KEYCODE_VOICE_INPUT, null) }; ImeConstants.KEYCODE_LANGUAGE_SWITCH -> R.drawable.ic_language to { keyboardActionListener.onKey(ImeConstants.KEYCODE_LANGUAGE_SWITCH, null) }; ImeConstants.KEYCODE_TRANSLATE -> R.drawable.ic_translate to { keyboardActionListener.onKey(ImeConstants.KEYCODE_TRANSLATE, null) }; ImeConstants.KEYCODE_SWITCH_TO_NANAKSHAHI_CALENDAR_PANEL -> R.drawable.ic_calender to { keyboardActionListener.onKey(ImeConstants.KEYCODE_SWITCH_TO_NANAKSHAHI_CALENDAR_PANEL, null) }; ImeConstants.KEYCODE_NITNEM -> R.drawable.ik_onkar_svg to { switchPanel(ImeConstants.PANEL_NITNEM) }; ImeConstants.KEYCODE_PHRASES -> R.drawable.ic_continue_writing to { switchPanel(ImeConstants.PANEL_PHRASES) }; ImeConstants.KEYCODE_CALCULATOR -> R.drawable.ic_calculator to { switchPanel(ImeConstants.PANEL_CALCULATOR) }; ImeConstants.KEYCODE_EXPANDED_MENU -> R.drawable.outline_arrows_output_24 to { fixedTopRowButtons?.visibility = View.GONE; expandedTopRowContainer?.visibility = View.VISIBLE }; ImeConstants.KEYCODE_SETTINGS -> R.drawable.ic_settings to { keyboardActionListener.onKey(ImeConstants.KEYCODE_SETTINGS, null) }; else -> 0 to { } } }
+    internal fun updateHideFirstRowState(shouldHide: Boolean) {
+        val allKeyboards = listOfNotNull(
+            keyboardManager.gurmukhiKeyboard,
+            keyboardManager.englishKeyboard,
+            keyboardManager.symbolsKeyboard,
+            keyboardManager.symbols1Keyboard,
+            keyboardManager.numPadKeyboard,
+            keyboardManager.gridNumbersKeyboard,
+            keyboardManager.splitGurmukhiKeyboard,
+            keyboardManager.splitEnglishKeyboard
+        )
+        for (kb in allKeyboards) {
+            kb.hideFirstRow = shouldHide
+            kb.applyCustomLayout()
+        }
+
+        kv?.invalidateAllKeys()
+        kv?.requestLayout()
+        keyboardInputContainer?.requestLayout()
+    }
+
+    internal fun toggleFirstRowKeys(hide: Boolean? = null) {
+        val currentHideState = sharedPreferences.getBoolean(ImeConstants.PREF_HIDE_TOP_NUMBER_ROW, false)
+        val shouldHide = hide ?: !currentHideState
+        sharedPreferences.edit().putBoolean(ImeConstants.PREF_HIDE_TOP_NUMBER_ROW, shouldHide).apply()
+        updateHideFirstRowState(shouldHide)
+
+        fixedTopRowButtons?.post {
+            val themeValue = sharedPreferences.getString(ImeConstants.PREF_KEYBOARD_THEME, "system") ?: "system"
+            val themedContext = ContextThemeWrapper(this@MyKeyboardIME, keyboardManager.getThemeResIdForValue(themeValue, this@MyKeyboardIME))
+            customizeTopRowButtons(themedContext)
+        }
+    }
+
+    private fun mapPreferenceValueToKeyCode(value: String): Int = when (value) { "translate" -> ImeConstants.KEYCODE_TRANSLATE; "emoji" -> ImeConstants.KEYCODE_EMOJI; "mic" -> ImeConstants.KEYCODE_VOICE_INPUT; "gurmukhi_search" -> ImeConstants.KEYCODE_GURBANI_SEARCH; "gurbani" -> ImeConstants.KEYCODE_GURBANI_PLAYER; "settings" -> ImeConstants.KEYCODE_SETTINGS; "calendar" -> ImeConstants.KEYCODE_SWITCH_TO_NANAKSHAHI_CALENDAR_PANEL; "nitnem" -> ImeConstants.KEYCODE_NITNEM; "phrases" -> ImeConstants.KEYCODE_PHRASES; "calculator" -> ImeConstants.KEYCODE_CALCULATOR; "language_switch" -> ImeConstants.KEYCODE_LANGUAGE_SWITCH; "expanded_menu" -> ImeConstants.KEYCODE_EXPANDED_MENU; "hide_top_rows" -> ImeConstants.KEYCODE_HIDE_TOP_ROWS; else -> 0 }
+    private fun getButtonConfig(keycode: Int): Pair<Int, () -> Unit> { return when (keycode) { ImeConstants.KEYCODE_EMOJI -> R.drawable.ic_emoji to { keyboardActionListener.onKey(ImeConstants.KEYCODE_EMOJI, null) }; ImeConstants.KEYCODE_GURBANI_PLAYER -> { val icon = if (isGurbaniPlayerPlaying) R.drawable.ic_pause else R.drawable.ic_play; icon to { toggleGurbaniPlayer() } }; ImeConstants.KEYCODE_VOICE_INPUT -> R.drawable.ic_mic to { keyboardActionListener.onKey(ImeConstants.KEYCODE_VOICE_INPUT, null) }; ImeConstants.KEYCODE_LANGUAGE_SWITCH -> R.drawable.ic_language to { keyboardActionListener.onKey(ImeConstants.KEYCODE_LANGUAGE_SWITCH, null) }; ImeConstants.KEYCODE_TRANSLATE -> R.drawable.ic_translate to { keyboardActionListener.onKey(ImeConstants.KEYCODE_TRANSLATE, null) }; ImeConstants.KEYCODE_GURBANI_SEARCH -> R.drawable.ic_search to { openGurbaniSearchWebsite() }; ImeConstants.KEYCODE_SWITCH_TO_NANAKSHAHI_CALENDAR_PANEL -> R.drawable.ic_calender to { keyboardActionListener.onKey(ImeConstants.KEYCODE_SWITCH_TO_NANAKSHAHI_CALENDAR_PANEL, null) }; ImeConstants.KEYCODE_NITNEM -> R.drawable.ik_onkar_svg to { switchPanel(ImeConstants.PANEL_NITNEM) }; ImeConstants.KEYCODE_PHRASES -> R.drawable.ic_continue_writing to { switchPanel(ImeConstants.PANEL_PHRASES) }; ImeConstants.KEYCODE_CALCULATOR -> R.drawable.ic_calculator to { switchPanel(ImeConstants.PANEL_CALCULATOR) }; ImeConstants.KEYCODE_HIDE_TOP_ROWS -> R.drawable.outline_arrow_downward_24 to { toggleFirstRowKeys() }; ImeConstants.KEYCODE_EXPANDED_MENU -> R.drawable.outline_arrows_output_24 to { fixedTopRowButtons?.visibility = View.GONE; expandedTopRowContainer?.visibility = View.VISIBLE }; ImeConstants.KEYCODE_SETTINGS -> R.drawable.ic_settings to { keyboardActionListener.onKey(ImeConstants.KEYCODE_SETTINGS, null) }; else -> 0 to { } } }
     private fun setupNitnemPanel(context: Context) { nitnemPanelContainer?.let { panel -> if (nanakshahiCalendarPanel == null) { val themeValue = sharedPreferences.getString(ImeConstants.PREF_KEYBOARD_THEME, "system") ?: "system"; val themeResId = keyboardManager.getThemeResIdForValue(themeValue, this); val themedContext: Context = ContextThemeWrapper(this, themeResId); nanakshahiCalendarPanel = NanakshahiCalendarPanel(themedContext, { switchPanel(ImeConstants.PANEL_KEYBOARD) }, { dateStr -> currentInputConnection?.commitText(dateStr, 1) }) }; nanakshahiCalendarPanel?.setupNitnemPanel(panel) } }
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int { if (intent?.hasExtra("recognized_text") == true) { val text = intent.getStringExtra("recognized_text") ?: ""; currentInputConnection?.commitText(text, 1) }; return super.onStartCommand(intent, flags, startId) }
     internal fun launchSettings() { val intent = Intent(this, KeyboardSettingsActivity::class.java); intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(intent) }
@@ -613,7 +706,40 @@ import android.util.Log; import android.util.TypedValue; import android.view.*; 
     private fun setupTranslationPanel(context: Context) { translationInput = translationPanelContainer?.findViewById(R.id.translation_input_text); val translationOutput = translationPanelContainer?.findViewById<TextView>(R.id.translation_output_text); val sourceLanguageSpinner = translationPanelContainer?.findViewById<Spinner>(R.id.source_language_spinner); val targetLanguageSpinner = translationPanelContainer?.findViewById<Spinner>(R.id.target_language_spinner); val swapLanguagesButton = translationPanelContainer?.findViewById<ImageButton>(R.id.swap_languages_button); val speakTranslationButton = translationPanelContainer?.findViewById<ImageButton>(R.id.speak_translation_button); val voiceTranslateButton = translationPanelContainer?.findViewById<ImageButton>(R.id.voice_translate_button); val closeButton = translationPanelContainer?.findViewById<ImageButton>(R.id.close_translation_panel_button); val speedSeekBar = translationPanelContainer?.findViewById<SeekBar>(R.id.voice_speed_seekbar); val languageNames = translationManager.availableLanguages.map { it.name }; val adapter = ArrayAdapter(context, R.layout.spinner_item, languageNames); adapter.setDropDownViewResource(R.layout.spinner_dropdown_item); sourceLanguageSpinner?.adapter = adapter; targetLanguageSpinner?.adapter = adapter; translationInput?.showSoftInputOnFocus = false; translationInput?.setOnFocusChangeListener { _, hasFocus -> if (hasFocus) switchPanel(ImeConstants.PANEL_TRANSLATION, forceRedraw = true) }; translationInput?.setOnClickListener { switchPanel(ImeConstants.PANEL_TRANSLATION, forceRedraw = true) }; val onLanguageSelectedListener = object : AdapterView.OnItemSelectedListener { override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) { when (parent?.id) { R.id.source_language_spinner -> translationManager.sourceLanguage = translationManager.availableLanguages[position]; R.id.target_language_spinner -> translationManager.targetLanguage = translationManager.availableLanguages[position] }; val inputText = translationInput?.text?.toString(); if (!inputText.isNullOrEmpty()) translationManager.translate(inputText, translationOutput) }; override fun onNothingSelected(parent: AdapterView<*>?) {} }; sourceLanguageSpinner?.onItemSelectedListener = onLanguageSelectedListener; targetLanguageSpinner?.onItemSelectedListener = onLanguageSelectedListener; swapLanguagesButton?.setOnClickListener { translationManager.swapLanguages(); updateSpinnerSelections() }; speedSeekBar?.progress = (speechRate * 100).toInt(); speedSeekBar?.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener { override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) { speechRate = (progress / 100.0f).coerceIn(0.1f, 2.0f) }; override fun onStartTrackingTouch(seekBar: SeekBar?) {}; override fun onStopTrackingTouch(seekBar: SeekBar?) {} }); speakTranslationButton?.setOnClickListener { val textToSpeak = translationOutput?.text?.toString(); if (!textToSpeak.isNullOrEmpty() && textToSpeak != "Translating...") speak(textToSpeak, translationManager.targetLanguage.speechCode) else Toast.makeText(this, "ਪਹਿਲਾਂ ਟੈਕਸਟ ਲਿਖੋ", Toast.LENGTH_SHORT).show() }; voiceTranslateButton?.setOnClickListener { voiceInputManager.startVoiceRecognition(translationManager.sourceLanguage.speechCode) }; closeButton?.setOnClickListener { switchPanel(ImeConstants.PANEL_KEYBOARD) }; translationInput?.addTextChangedListener(object : TextWatcher { override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}; override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}; override fun afterTextChanged(s: Editable?) { translationManager.translate(s.toString(), translationOutput); updateSuggestions("") } }); updateSpinnerSelections() }
     private fun updateSpinnerSelections() { val srcS = translationPanelContainer?.findViewById<Spinner>(R.id.source_language_spinner); val tgtS = translationPanelContainer?.findViewById<Spinner>(R.id.target_language_spinner); val srcP = translationManager.availableLanguages.indexOf(translationManager.sourceLanguage); val tgtP = translationManager.availableLanguages.indexOf(translationManager.targetLanguage); if (srcP != -1) srcS?.setSelection(srcP); if (tgtP != -1) tgtS?.setSelection(tgtP) }
     private fun setupClipboardPanel(context: Context) { val recyclerView = clipboardPanelLayout?.findViewById<RecyclerView>(R.id.clipboard_recycler_view); val searchEditText = clipboardPanelLayout?.findViewById<EditText>(R.id.clipboard_search_edit_text); val backButton = clipboardPanelLayout?.findViewById<ImageButton>(R.id.back_to_keyboard_button); val backspaceButton = clipboardPanelLayout?.findViewById<ImageButton>(R.id.clipboard_backspace_button); recyclerView?.layoutManager = LinearLayoutManager(context); clipboardAdapter = ClipboardAdapter(emptyList(), { text -> if (currentPanel == ImeConstants.PANEL_TRANSLATION) { val current = translationInput?.text?.toString() ?: ""; val newText = current + text; translationInput?.setText(newText); translationInput?.setSelection(newText.length) } else { currentInputConnection?.commitText(text, 1) } }, { _ -> }, { id -> serviceScope.launch { databaseHelper.deleteClipboardItems(listOf(id)); refreshClipboardHistory(searchEditText?.text?.toString()) } }, { id, pinned -> serviceScope.launch { databaseHelper.updateClipboardPinned(id, pinned); refreshClipboardHistory(searchEditText?.text?.toString()) } }); recyclerView?.adapter = clipboardAdapter; searchEditText?.addTextChangedListener(object : TextWatcher { override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}; override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}; override fun afterTextChanged(s: Editable?) { refreshClipboardHistory(s.toString()) } }); backButton?.setOnClickListener { switchPanel(ImeConstants.PANEL_KEYBOARD) }; backspaceButton?.setOnClickListener { keyboardActionListener.onKey(Keyboard.KEYCODE_DELETE, null) } }
-    private fun setupExpandedTopRow(context: Context) { val closeBtn = expandedTopRowContainer?.findViewById<ImageButton>(R.id.close_expanded_row); val selectAllBtn = expandedTopRowContainer?.findViewById<ImageButton>(R.id.btn_select_all); val copyBtn = expandedTopRowContainer?.findViewById<ImageButton>(R.id.btn_copy); val pasteBtn = expandedTopRowContainer?.findViewById<ImageButton>(R.id.btn_paste) ; val leftBtn = expandedTopRowContainer?.findViewById<ImageButton>(R.id.btn_cursor_left); val rightBtn = expandedTopRowContainer?.findViewById<ImageButton>(R.id.btn_cursor_right); val fontIncreaseBtn = expandedTopRowContainer?.findViewById<Button>(R.id.btn_font_increase); val fontDecreaseBtn = expandedTopRowContainer?.findViewById<Button>(R.id.btn_font_decrease); val gurbaniSearchBtn = expandedTopRowContainer?.findViewById<ImageButton>(R.id.btn_gurbani_search_shortcut); closeBtn?.setOnClickListener { expandedTopRowContainer?.visibility = View.GONE; fixedTopRowButtons?.visibility = View.VISIBLE }; selectAllBtn?.setOnClickListener { currentInputConnection?.performContextMenuAction(android.R.id.selectAll) }; copyBtn?.setOnClickListener { currentInputConnection?.performContextMenuAction(android.R.id.copy) }; pasteBtn?.setOnClickListener { currentInputConnection?.performContextMenuAction(android.R.id.paste) }; leftBtn?.setOnClickListener { currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_LEFT)) }; rightBtn?.setOnClickListener { currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT)) }; fontIncreaseBtn?.setOnClickListener { adjustFontSize(5) }; fontDecreaseBtn?.setOnClickListener { adjustFontSize(-5) }; gurbaniSearchBtn?.setOnClickListener { openGurbaniSearchWebsite() } }
+    private fun setupExpandedTopRow(context: Context) {
+        val closeBtn = expandedTopRowContainer?.findViewById<ImageButton>(R.id.close_expanded_row)
+        val translateBtn = expandedTopRowContainer?.findViewById<ImageButton>(R.id.btn_translate_shortcut)
+        val nitnemBtn = expandedTopRowContainer?.findViewById<ImageButton>(R.id.btn_nitnem_shortcut)
+        val calendarBtn = expandedTopRowContainer?.findViewById<ImageButton>(R.id.btn_calendar_shortcut)
+        val calculatorBtn = expandedTopRowContainer?.findViewById<ImageButton>(R.id.btn_calculator_shortcut)
+        val phrasesBtn = expandedTopRowContainer?.findViewById<ImageButton>(R.id.btn_phrases_shortcut)
+        val selectAllBtn = expandedTopRowContainer?.findViewById<ImageButton>(R.id.btn_select_all)
+        val copyBtn = expandedTopRowContainer?.findViewById<ImageButton>(R.id.btn_copy)
+        val pasteBtn = expandedTopRowContainer?.findViewById<ImageButton>(R.id.btn_paste)
+        val leftBtn = expandedTopRowContainer?.findViewById<ImageButton>(R.id.btn_cursor_left)
+        val rightBtn = expandedTopRowContainer?.findViewById<ImageButton>(R.id.btn_cursor_right)
+        val fontIncreaseBtn = expandedTopRowContainer?.findViewById<Button>(R.id.btn_font_increase)
+        val fontDecreaseBtn = expandedTopRowContainer?.findViewById<Button>(R.id.btn_font_decrease)
+        val gurbaniSearchBtn = expandedTopRowContainer?.findViewById<ImageButton>(R.id.btn_gurbani_search_shortcut)
+
+        closeBtn?.setOnClickListener {
+            expandedTopRowContainer?.visibility = View.GONE
+            fixedTopRowButtons?.visibility = View.VISIBLE
+        }
+        translateBtn?.setOnClickListener { switchPanel(ImeConstants.PANEL_TRANSLATION) }
+        nitnemBtn?.setOnClickListener { switchPanel(ImeConstants.PANEL_NITNEM) }
+        calendarBtn?.setOnClickListener { switchPanel(ImeConstants.PANEL_NANAKSHAHI_CALENDAR) }
+        calculatorBtn?.setOnClickListener { switchPanel(ImeConstants.PANEL_CALCULATOR) }
+        phrasesBtn?.setOnClickListener { switchPanel(ImeConstants.PANEL_PHRASES) }
+        selectAllBtn?.setOnClickListener { currentInputConnection?.performContextMenuAction(android.R.id.selectAll) }
+        copyBtn?.setOnClickListener { currentInputConnection?.performContextMenuAction(android.R.id.copy) }
+        pasteBtn?.setOnClickListener { currentInputConnection?.performContextMenuAction(android.R.id.paste) }
+        leftBtn?.setOnClickListener { currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_LEFT)) }
+        rightBtn?.setOnClickListener { currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT)) }
+        fontIncreaseBtn?.setOnClickListener { adjustFontSize(5) }
+        fontDecreaseBtn?.setOnClickListener { adjustFontSize(-5) }
+        gurbaniSearchBtn?.setOnClickListener { openGurbaniSearchWebsite() }
+    }
     private fun setupPhrasesPanel(context: Context) { phrasesPanelContainer?.let { container -> phrasesPanel = PhrasesPanel(context, { phrase -> currentInputConnection?.commitText(phrase, 1); updateSuggestions("") }, { switchPanel(ImeConstants.PANEL_KEYBOARD) }); (container as? FrameLayout)?.addView(phrasesPanel?.view) } }
     internal fun handleKeyboardSwitch(newType: KeyboardType) { if (newType == KeyboardType.GURMUKHI || newType == KeyboardType.ENGLISH) { lastAlphabeticKeyboard = newType }; val kb = keyboardManager.switchKeyboard(newType); if (kb != null) { kv?.keyboard = kb; updateKeyboardSettings(); kv?.invalidateAllKeys() }; candidateView?.loadCustomFont() }
     override fun onStartInputView(editorInfo: EditorInfo?, restarting: Boolean) {
@@ -714,6 +840,10 @@ import android.util.Log; import android.util.TypedValue; import android.view.*; 
                 } catch (e: Exception) {
                     Log.e("MyKeyboardIME", "Error re-inflating input view on pref change", e)
                 }
+            }
+            ImeConstants.PREF_HIDE_TOP_NUMBER_ROW -> {
+                val shouldHide = sharedPreferences.getBoolean(ImeConstants.PREF_HIDE_TOP_NUMBER_ROW, false)
+                updateHideFirstRowState(shouldHide)
             }
             ImeConstants.PREF_FONT_SIZE,
             "popup_on_keypress",

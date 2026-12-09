@@ -30,20 +30,26 @@
                 android:id="@+id/source_language_spinner"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_weight="1" />
+                android:layout_weight="1"
+                android:background="@android:color/white"
+                android:padding="4dp" />
 
             <androidx.appcompat.widget.AppCompatImageButton
                 android:id="@+id/swap_languages_button"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:src="@drawable/ic_swap_horiz"
-                android:background="@android:color/transparent" />
+                android:background="@android:color/transparent"
+                android:layout_marginStart="4dp"
+                android:layout_marginEnd="4dp" />
 
             <Spinner
                 android:id="@+id/target_language_spinner"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_weight="1" />
+                android:layout_weight="1"
+                android:background="@android:color/white"
+                android:padding="4dp" />
         </LinearLayout>
 
         <EditText

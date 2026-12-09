@@ -20,8 +20,10 @@ object ReviewHelper {
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
         if (prefs.getBoolean(PREF_REVIEW_SHOWN, false)) return
 
-        val count = prefs.getInt(PREF_USAGE_COUNT, 0) + 1
-        prefs.edit().putInt(PREF_USAGE_COUNT, count).apply()
+        val count = prefs.getInt(PREF_USAGE_COUNT, 0)
+        if (count < USAGE_THRESHOLD) {
+            prefs.edit().putInt(PREF_USAGE_COUNT, count + 1).apply()
+        }
     }
 
     fun showReviewIfNeeded(activity: Activity) {

@@ -32,8 +32,8 @@ android {
         applicationId = "com.iqbal.gurmukhikeyboard50"
         minSdk = 24
         targetSdk = 36
-        versionCode = 88
-        versionName = "1.2.7"
+        versionCode = 91
+        versionName = "1.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         multiDexEnabled = true
     }
@@ -50,8 +50,8 @@ android {
         create("nitnem") {
             dimension = "appType"
             applicationId = "com.iqbal.nitnem.punjabi"
-            versionCode = 88
-            versionName = "1.2.7"
+            versionCode = 91
+            versionName = "1.3.0"
             versionNameSuffix = "-nitnem"
             manifestPlaceholders["appLabel"] = "Nitnem Gutka"
             manifestPlaceholders["launcherActivity"] = ".NitnemActivity"
@@ -59,8 +59,8 @@ android {
         create("calendar") {
             dimension = "appType"
             applicationId = "com.iqbal.nanakshahi.calendar"
-            versionCode = 88
-            versionName = "1.2.7"
+            versionCode = 91
+            versionName = "1.3.0"
             versionNameSuffix = "-calendar"
             manifestPlaceholders["appLabel"] = "Nanakshahi Jantri"
             manifestPlaceholders["launcherActivity"] = ".CalendarActivity"
@@ -68,8 +68,8 @@ android {
         create("calculator") {
             dimension = "appType"
             applicationId = "com.iqbal.punjabi.calculator"
-            versionCode = 88
-            versionName = "1.2.7"
+            versionCode = 91
+            versionName = "1.3.0"
             versionNameSuffix = "-calculator"
             manifestPlaceholders["appLabel"] = "Punjabi Calculator"
             manifestPlaceholders["launcherActivity"] = ".CalculatorActivity"

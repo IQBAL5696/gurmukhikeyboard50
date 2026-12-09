@@ -8,7 +8,7 @@
 
     <!-- Row 1: Numbers -->
     <Row>
-        <Key android:codes="49" app:shiftedCode="33" android:keyLabel="1"  android:keyEdgeFlags="left" />
+        <Key android:codes="49" app:shiftedCode="33" android:keyLabel="1" />
         <Key android:codes="50" app:shiftedCode="64" android:keyLabel="2" />
         <Key android:codes="51" app:shiftedCode="35" android:keyLabel="3" />
         <Key android:codes="52" app:shiftedCode="36" android:keyLabel="4" />
@@ -17,12 +17,12 @@
         <Key android:codes="55" app:shiftedCode="38" android:keyLabel="7" />
         <Key android:codes="56" app:shiftedCode="42" android:keyLabel="8" />
         <Key android:codes="57" app:shiftedCode="40" android:keyLabel="9" />
-        <Key android:codes="48" app:shiftedCode="41" android:keyLabel="0" android:keyEdgeFlags="right" />
+        <Key android:codes="48" app:shiftedCode="41" android:keyLabel="0" />
     </Row>
 
     <!-- Row 2: Top Letters -->
     <Row>
-        <Key android:codes="113" android:keyLabel="q" android:keyEdgeFlags="left" />
+        <Key android:codes="113" android:keyLabel="q" />
         <Key android:codes="119" android:keyLabel="w" />
         <Key android:codes="101" android:keyLabel="e" />
         <Key android:codes="114" android:keyLabel="r" />
@@ -31,12 +31,12 @@
         <Key android:codes="117" android:keyLabel="u" />
         <Key android:codes="105" android:keyLabel="i" />
         <Key android:codes="111" android:keyLabel="o" />
-        <Key android:codes="112" android:keyLabel="p" android:keyEdgeFlags="right" />
+        <Key android:codes="112" android:keyLabel="p" />
     </Row>
 
-    <!-- Row 3: Middle Letters (Programmatically Centered) -->
+    <!-- Row 3: Middle Letters -->
     <Row>
-        <Key android:codes="97" android:keyLabel="a" android:keyEdgeFlags="left" />
+        <Key android:codes="97" android:keyLabel="a" />
         <Key android:codes="115" android:keyLabel="s" />
         <Key android:codes="100" android:keyLabel="d" />
         <Key android:codes="102" android:keyLabel="f" />
@@ -44,30 +44,30 @@
         <Key android:codes="104" android:keyLabel="h" />
         <Key android:codes="106" android:keyLabel="j" />
         <Key android:codes="107" android:keyLabel="k" />
-        <Key android:codes="108" android:keyLabel="l" android:keyEdgeFlags="right" />
+        <Key android:codes="108" android:keyLabel="l" />
     </Row>
 
     <!-- Row 4: Bottom Letters -->
     <Row>
-        <Key android:codes="-1" android:keyIcon="@drawable/ic_shift_off" android:keyWidth="12.5%p"  android:isModifier="true" android:keyEdgeFlags="left"/>
+        <Key android:codes="-1" android:keyIcon="@drawable/ic_shift_off" android:keyWidth="12.5%p" android:isModifier="true" />
         <Key android:codes="122" android:keyLabel="z" android:keyWidth="8.0%p" />
         <Key android:codes="120" android:keyLabel="x" android:keyWidth="8.0%p" />
-        <Key android:codes="99" android:keyLabel="c"  android:keyWidth="8.0%p" />
+        <Key android:codes="99" android:keyLabel="c" android:keyWidth="8.0%p" />
         <Key android:codes="118" android:keyLabel="v" android:keyWidth="8.0%p" />
-        <Key android:codes="98" android:keyLabel="b"  android:keyWidth="8.0%p" />
+        <Key android:codes="98" android:keyLabel="b" android:keyWidth="8.0%p" />
         <Key android:codes="110" android:keyLabel="n" android:keyWidth="8.0%p" />
         <Key android:codes="109" android:keyLabel="m" android:keyWidth="8.0%p" />
-        <Key android:codes="-5" android:keyIcon="@drawable/ic_backspace" android:keyWidth="13.5%p" android:isRepeatable="true" android:keyEdgeFlags="right" />
+        <Key android:codes="-5" android:keyIcon="@drawable/ic_backspace" android:keyWidth="13.5%p" android:isRepeatable="true" />
     </Row>
 
     <!-- Bottom Row -->
-    <Row android:rowEdgeFlags="bottom" >
-        <Key android:codes="-100" android:keyLabel="ੳਅੲ" android:keyWidth="12.5%p" android:keyEdgeFlags="left" />
+    <Row android:rowEdgeFlags="bottom">
+        <Key android:codes="-100" android:keyLabel="ੳਅੲ" android:keyWidth="12.5%p" />
         <Key android:codes="44" android:keyLabel="," />
-        <Key android:codes="-140" android:keyLabel="1234"/>
+        <Key android:codes="-140" android:keyLabel="1234" />
         <Key android:codes="32" android:keyIcon="@drawable/ic_space_bar" android:keyWidth="32%p" />
-        <Key android:codes="46" android:keyLabel="."/>
-        <Key android:codes="-4" android:keyIcon="@drawable/ic_search" android:keyWidth="20%p" android:keyEdgeFlags="right" />
+        <Key android:codes="46" android:keyLabel="." />
+        <Key android:codes="-4" android:keyIcon="@drawable/ic_search" android:keyWidth="20%p" android:keyBackground="?attr/functionalKeyBackground" android:keyPreviewLayout="@layout/no_preview_layout" />
     </Row>
 
 </Keyboard>

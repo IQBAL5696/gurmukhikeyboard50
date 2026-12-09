@@ -100,11 +100,19 @@ object GurbaniUIUtils {
 
         override fun getSize(paint: Paint, text: CharSequence?, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int {
             val rect = drawable.bounds
+            val drawableHeight = rect.height()
             if (fm != null) {
                 val pfm = paint.fontMetricsInt
-                fm.ascent = pfm.ascent
+                val lineTextHeight = pfm.descent - pfm.ascent
+                if (drawableHeight > lineTextHeight) {
+                    val extraTop = drawableHeight - lineTextHeight
+                    fm.top = pfm.top - extraTop
+                    fm.ascent = pfm.ascent - extraTop
+                } else {
+                    fm.top = pfm.top
+                    fm.ascent = pfm.ascent
+                }
                 fm.descent = pfm.descent
-                fm.top = pfm.top
                 fm.bottom = pfm.bottom
             }
             

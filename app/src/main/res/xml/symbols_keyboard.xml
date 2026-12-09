@@ -1,11 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Keyboard xmlns:android="http://schemas.android.com/apk/res/android"
-    android:keyWidth="8.6%p"
-    android:keyHeight="45dp"
-    android:horizontalGap="4.8dp"
-    android:verticalGap="10.8dp">
+    android:keyWidth="8.8%p"
+    android:keyHeight="42dp"
+    android:horizontalGap="4dp"
+    android:verticalGap="14dp">
 
-    <!-- Row 1: Numbers -->
+
+    <!-- Row 1: Special Symbols (~ ` ° • § µ ¿ ¡ « ») -->
+    <Row>
+        <Key android:codes="126" android:keyLabel="~" />
+        <Key android:codes="96" android:keyLabel="`" />
+        <Key android:codes="176" android:keyLabel="°" />
+        <Key android:codes="8226" android:keyLabel="•" />
+        <Key android:codes="167" android:keyLabel="§" />
+        <Key android:codes="181" android:keyLabel="µ" />
+        <Key android:codes="191" android:keyLabel="¿" />
+        <Key android:codes="161" android:keyLabel="¡" />
+        <Key android:codes="171" android:keyLabel="«" />
+        <Key android:codes="187" android:keyLabel="»" />
+    </Row>
+<!-- Row 1: Numbers -->
     <Row>
         <Key android:codes="49" android:keyLabel="1" android:keyEdgeFlags="left" />
         <Key android:codes="50" android:keyLabel="2" />
@@ -47,19 +61,6 @@
         <Key android:codes="59" android:keyLabel=";" android:keyEdgeFlags="right" />
     </Row>
 
-    <!-- Row 4 -->
-    <Row>
-        <Key android:codes="34" android:keyLabel="&quot;" android:keyEdgeFlags="left" />
-        <Key android:codes="39" android:keyLabel="'" />
-        <Key android:codes="63" android:keyLabel="\?" />
-        <Key android:codes="47" android:keyLabel="/" />
-        <Key android:codes="92" android:keyLabel="\\" />
-        <Key android:codes="60" android:keyLabel="&lt;" />
-        <Key android:codes="62" android:keyLabel="&gt;" />
-        <Key android:codes="124" android:keyLabel="|" />
-        <Key android:codes="126" android:keyLabel="~" />
-        <Key android:codes="176" android:keyLabel="°" android:keyEdgeFlags="right" />
-    </Row>
 
     <!-- Bottom Row -->
     <Row android:rowEdgeFlags="bottom" android:keyHeight="45dp">
@@ -71,5 +72,5 @@
         <Key android:codes="-5" android:keyIcon="@drawable/ic_backspace" android:keyWidth="8.5%p" android:isRepeatable="true" android:keyBackground="?attr/functionalKeyBackground" android:keyPreviewLayout="@layout/no_preview_layout" />
         <Key android:codes="-4" android:keyIcon="@drawable/ic_search" android:keyWidth="15%p" android:keyEdgeFlags="right"  android:keyBackground="?attr/functionalKeyBackground" android:keyPreviewLayout="@layout/no_preview_layout"/>
     </Row>
-
+ 
 </Keyboard>

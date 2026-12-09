@@ -88,17 +88,18 @@ class KeyboardManager(
     fun loadAllKeyboards(contextForKeyboardCreation: Context, width: Int = 0) {
         try {
             val targetWidth = if (width > 0) width else contextForKeyboardCreation.resources.displayMetrics.widthPixels
+            val shouldHide1stRow = sharedPreferences.getBoolean(ImeConstants.PREF_HIDE_TOP_NUMBER_ROW, false)
 
-            gurmukhiKeyboard = MyKeyboard(contextForKeyboardCreation, R.xml.gurmukhi_keyboard, 0, targetWidth, 0)
-            englishKeyboard = MyKeyboard(contextForKeyboardCreation, R.xml.qwerty_keyboard, 0, targetWidth, 0)
-            symbolsKeyboard = MyKeyboard(contextForKeyboardCreation, R.xml.symbols_keyboard, 0, targetWidth, 0)
-            symbols1Keyboard = MyKeyboard(contextForKeyboardCreation, R.xml.symbols1_keyboard, 0, targetWidth, 0)
-            numPadKeyboard = MyKeyboard(contextForKeyboardCreation, R.xml.number_pad_keyboard, 0, targetWidth, 0)
-            gridNumbersKeyboard = MyKeyboard(contextForKeyboardCreation, R.xml.grid_numbers_keyboard, 0, targetWidth, 0)
+            gurmukhiKeyboard = MyKeyboard(contextForKeyboardCreation, R.xml.gurmukhi_keyboard, 0, targetWidth, 0).apply { hideFirstRow = shouldHide1stRow; applyCustomLayout() }
+            englishKeyboard = MyKeyboard(contextForKeyboardCreation, R.xml.qwerty_keyboard, 0, targetWidth, 0).apply { hideFirstRow = shouldHide1stRow; applyCustomLayout() }
+            symbolsKeyboard = MyKeyboard(contextForKeyboardCreation, R.xml.symbols_keyboard, 0, targetWidth, 0).apply { hideFirstRow = shouldHide1stRow; applyCustomLayout() }
+            symbols1Keyboard = MyKeyboard(contextForKeyboardCreation, R.xml.symbols1_keyboard, 0, targetWidth, 0).apply { hideFirstRow = shouldHide1stRow; applyCustomLayout() }
+            numPadKeyboard = MyKeyboard(contextForKeyboardCreation, R.xml.number_pad_keyboard, 0, targetWidth, 0).apply { hideFirstRow = shouldHide1stRow; applyCustomLayout() }
+            gridNumbersKeyboard = MyKeyboard(contextForKeyboardCreation, R.xml.grid_numbers_keyboard, 0, targetWidth, 0).apply { hideFirstRow = shouldHide1stRow; applyCustomLayout() }
 
             // Load Split Layouts
-            splitGurmukhiKeyboard = MyKeyboard(contextForKeyboardCreation, R.xml.split_gurmukhi, 0, targetWidth, 0)
-            splitEnglishKeyboard = MyKeyboard(contextForKeyboardCreation, R.xml.split_qwerty, 0, targetWidth, 0)
+            splitGurmukhiKeyboard = MyKeyboard(contextForKeyboardCreation, R.xml.split_gurmukhi, 0, targetWidth, 0).apply { hideFirstRow = shouldHide1stRow; applyCustomLayout() }
+            splitEnglishKeyboard = MyKeyboard(contextForKeyboardCreation, R.xml.split_qwerty, 0, targetWidth, 0).apply { hideFirstRow = shouldHide1stRow; applyCustomLayout() }
 
             Log.d(TAG, "All keyboards loaded successfully")
             updateSpaceBarLabel(currentKeyboardType)

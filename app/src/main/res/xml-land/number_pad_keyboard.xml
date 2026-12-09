@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Keyboard xmlns:android="http://schemas.android.com/apk/res/android"
-    android:keyWidth="20%p"
-    android:keyHeight="39.7dp"
+    android:keyWidth="9%p"
+    android:keyHeight="34.7dp"
     android:horizontalGap="2dp"
     android:verticalGap="2dp">
 

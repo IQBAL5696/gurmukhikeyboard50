@@ -3,96 +3,159 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/expanded_top_row_root"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
+    android:layout_height="match_parent"
     android:scrollbars="none">
 
     <LinearLayout
         android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        android:layout_height="match_parent"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:padding="2dp">
+        android:paddingStart="2dp"
+        android:paddingEnd="2dp">
 
         <!-- ਬੰਦ ਕਰਨ ਲਈ -->
         <ImageButton
             android:id="@+id/close_expanded_row"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="36dp"
+            android:layout_height="32dp"
             android:src="@drawable/ic_close"
-            android:background="@android:color/transparent" />
+            android:padding="6dp"
+            android:scaleType="fitCenter"
+            android:background="?attr/selectableItemBackgroundBorderless" />
 
-        <View android:layout_width="1dp" android:layout_height="25dp" android:background="#33000000" android:layout_margin="4dp"/>
+        <View android:layout_width="1dp" android:layout_height="20dp" android:background="#33808080" android:layout_margin="2dp"/>
+
+        <!-- ਸ਼ਾਰਟਕੱਟ ਟੂਲਜ਼ (Shortcuts & Panels) -->
+        <ImageButton
+            android:id="@+id/btn_translate_shortcut"
+            android:layout_width="36dp"
+            android:layout_height="32dp"
+            android:src="@drawable/ic_translate"
+            android:padding="6dp"
+            android:scaleType="fitCenter"
+            android:background="?attr/selectableItemBackgroundBorderless" />
+
+        <ImageButton
+            android:id="@+id/btn_nitnem_shortcut"
+            android:layout_width="36dp"
+            android:layout_height="32dp"
+            android:src="@drawable/ik_onkar_svg"
+            android:padding="6dp"
+            android:scaleType="fitCenter"
+            android:background="?attr/selectableItemBackgroundBorderless" />
+
+        <ImageButton
+            android:id="@+id/btn_calendar_shortcut"
+            android:layout_width="36dp"
+            android:layout_height="32dp"
+            android:src="@drawable/ic_calender"
+            android:padding="6dp"
+            android:scaleType="fitCenter"
+            android:background="?attr/selectableItemBackgroundBorderless" />
+
+        <ImageButton
+            android:id="@+id/btn_calculator_shortcut"
+            android:layout_width="36dp"
+            android:layout_height="32dp"
+            android:src="@drawable/ic_calculator"
+            android:padding="6dp"
+            android:scaleType="fitCenter"
+            android:background="?attr/selectableItemBackgroundBorderless" />
+
+        <ImageButton
+            android:id="@+id/btn_phrases_shortcut"
+            android:layout_width="36dp"
+            android:layout_height="32dp"
+            android:src="@drawable/ic_continue_writing"
+            android:padding="6dp"
+            android:scaleType="fitCenter"
+            android:background="?attr/selectableItemBackgroundBorderless" />
+
+        <View android:layout_width="1dp" android:layout_height="20dp" android:background="#33808080" android:layout_margin="2dp"/>
 
         <!-- Text Actions -->
         <ImageButton
             android:id="@+id/btn_select_all"
-            android:layout_width="45dp"
-            android:layout_height="40dp"
+            android:layout_width="36dp"
+            android:layout_height="32dp"
             android:src="@drawable/ic_check"
-            android:background="@android:color/transparent" />
+            android:padding="6dp"
+            android:scaleType="fitCenter"
+            android:background="?attr/selectableItemBackgroundBorderless" />
 
         <ImageButton
             android:id="@+id/btn_copy"
-            android:layout_width="45dp"
-            android:layout_height="40dp"
+            android:layout_width="36dp"
+            android:layout_height="32dp"
             android:src="@drawable/ic_clipboard"
-            android:background="@android:color/transparent" />
+            android:padding="6dp"
+            android:scaleType="fitCenter"
+            android:background="?attr/selectableItemBackgroundBorderless" />
 
         <ImageButton
             android:id="@+id/btn_paste"
-            android:layout_width="45dp"
-            android:layout_height="40dp"
+            android:layout_width="36dp"
+            android:layout_height="32dp"
             android:src="@drawable/ic_continue_writing"
-            android:background="@android:color/transparent" />
+            android:padding="6dp"
+            android:scaleType="fitCenter"
+            android:background="?attr/selectableItemBackgroundBorderless" />
 
-        <View android:layout_width="1dp" android:layout_height="25dp" android:background="#33000000" android:layout_margin="4dp"/>
+        <View android:layout_width="1dp" android:layout_height="20dp" android:background="#33808080" android:layout_margin="2dp"/>
 
         <!-- Font Size Controls -->
         <Button
             android:id="@+id/btn_font_decrease"
-            android:layout_width="45dp"
-            android:layout_height="40dp"
+            android:layout_width="36dp"
+            android:layout_height="32dp"
             android:text="A-"
             android:textSize="12sp"
-            android:background="@android:color/transparent"
-            android:textColor="#000000" />
+            android:padding="0dp"
+            android:background="?attr/selectableItemBackgroundBorderless" />
 
         <Button
             android:id="@+id/btn_font_increase"
-            android:layout_width="45dp"
-            android:layout_height="40dp"
+            android:layout_width="36dp"
+            android:layout_height="32dp"
             android:text="A+"
-            android:textSize="16sp"
-            android:background="@android:color/transparent"
-            android:textColor="#000000" />
+            android:textSize="14sp"
+            android:padding="0dp"
+            android:background="?attr/selectableItemBackgroundBorderless" />
 
-        <View android:layout_width="1dp" android:layout_height="25dp" android:background="#33000000" android:layout_margin="4dp"/>
+        <View android:layout_width="1dp" android:layout_height="20dp" android:background="#33808080" android:layout_margin="2dp"/>
 
         <!-- ਗੁਰਬਾਣੀ ਸਰਚ ਸ਼ਾਰਟਕੱਟ -->
         <ImageButton
             android:id="@+id/btn_gurbani_search_shortcut"
-            android:layout_width="45dp"
-            android:layout_height="40dp"
+            android:layout_width="36dp"
+            android:layout_height="32dp"
             android:src="@drawable/ic_search"
-            android:background="@android:color/transparent" />
+            android:padding="6dp"
+            android:scaleType="fitCenter"
+            android:background="?attr/selectableItemBackgroundBorderless" />
 
-        <View android:layout_width="1dp" android:layout_height="25dp" android:background="#33000000" android:layout_margin="4dp"/>
+        <View android:layout_width="1dp" android:layout_height="20dp" android:background="#33808080" android:layout_margin="2dp"/>
 
         <!-- Cursor Control -->
         <ImageButton
             android:id="@+id/btn_cursor_left"
-            android:layout_width="45dp"
-            android:layout_height="40dp"
+            android:layout_width="36dp"
+            android:layout_height="32dp"
             android:src="@drawable/outline_arrows_output_24"
-            android:background="@android:color/transparent"
+            android:padding="6dp"
+            android:scaleType="fitCenter"
+            android:background="?attr/selectableItemBackgroundBorderless"
             android:rotation="180" />
 
         <ImageButton
             android:id="@+id/btn_cursor_right"
-            android:layout_width="45dp"
-            android:layout_height="40dp"
+            android:layout_width="36dp"
+            android:layout_height="32dp"
             android:src="@drawable/outline_arrows_output_24"
-            android:background="@android:color/transparent" />
+            android:padding="6dp"
+            android:scaleType="fitCenter"
+            android:background="?attr/selectableItemBackgroundBorderless" />
 
     </LinearLayout>
 </HorizontalScrollView>

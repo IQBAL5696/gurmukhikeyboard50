@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Keyboard xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:keyWidth="8%p"
-    android:keyHeight="35dp"
+    android:keyWidth="9.1%p"
+    android:keyHeight="42dp"
     android:horizontalGap="6.7dp"
     android:verticalGap="6.7dp">
     <Row>

@@ -166,11 +166,11 @@ class CandidateView @JvmOverloads constructor(
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val parentWidth = MeasureSpec.getSize(widthMeasureSpec)
+        val parentHeight = MeasureSpec.getSize(heightMeasureSpec)
         segmentWidth = (parentWidth / 3f)
         
-        // Match standard row height (40dp)
-        val standardHeightPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 40f, resources.displayMetrics).toInt()
-        setMeasuredDimension(parentWidth, standardHeightPx)
+        val height = if (parentHeight > 0) parentHeight else TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 40f, resources.displayMetrics).toInt()
+        setMeasuredDimension(parentWidth, height)
     }
 
     override fun onDraw(canvas: Canvas) {

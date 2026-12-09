@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Keyboard xmlns:android="http://schemas.android.com/apk/res/android"
-    android:keyWidth="18.6%p"
-    android:keyHeight="45.80dp"
-    android:horizontalGap="4dp"
-    android:verticalGap="10dp">
+    android:keyWidth="18.0%p"
+    android:keyHeight="45dp"
+    android:horizontalGap="6.8dp"
+    android:verticalGap="10.8dp">
 
     <!-- Row 1 -->
     <Row>
@@ -46,7 +46,7 @@
     </Row>
 
     <!-- Row 5 -->
-    <Row android:rowEdgeFlags="bottom" android:keyHeight="45dp">
+    <Row android:rowEdgeFlags="bottom" android:keyHeight="45.80dp">
         <Key android:codes="-101" android:keyLabel="abc"  android:keyBackground="?attr/functionalKeyBackground" android:keyPreviewLayout="@layout/no_preview_layout"/>
         <Key android:codes="-133" android:keyLabel="\?#!"  android:keyBackground="?attr/functionalKeyBackground" android:keyPreviewLayout="@layout/no_preview_layout"/>
         <Key android:codes="32" android:keyLabel="space" android:keyBackground="?attr/keyboardKeyBackground" android:keyPreviewLayout="@layout/no_preview_layout" android:isRepeatable="true"/>

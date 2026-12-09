@@ -16,7 +16,7 @@ class DatabaseHelper(private val context: Context) :
     SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION) {
 
     companion object {
-        private const val DATABASE_VERSION = 31
+        private const val DATABASE_VERSION = 32
         private const val DATABASE_NAME = "GurmukhiSuggestions.db"
 
         private const val TABLE_WORDS = "words_table"
@@ -51,6 +51,9 @@ class DatabaseHelper(private val context: Context) :
     override fun onUpgrade(db: SQLiteDatabase?, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 31) {
             db?.execSQL("CREATE TABLE IF NOT EXISTS $TABLE_CALC_HISTORY (_id INTEGER PRIMARY KEY AUTOINCREMENT, $COLUMN_CALC_EXPR TEXT NOT NULL, $COLUMN_CALC_RESULT TEXT NOT NULL, $COLUMN_CALC_TIME INTEGER DEFAULT (strftime('%s', 'now')))")
+        }
+        if (oldVersion < 32) {
+            CoroutineScope(Dispatchers.IO).launch { populateDatabaseFromAsset(db) }
         }
     }
 
@@ -135,10 +138,17 @@ class DatabaseHelper(private val context: Context) :
         if (isPopulating.getAndSet(true)) return
         try {
             val wordsList = mutableListOf<String>()
-            context.assets.open(PARAGRAPH_ASSET_FILENAME).use { input ->
-                BufferedReader(InputStreamReader(input, "UTF-8")).use { reader ->
-                    val words = reader.readText().split(Regex("\\s+")).map { it.trim('|', '॥', ',', '.', '!', '?', ';', ':', '"', '\'', '(', ')', '[', ']', '{', '}', '—', '-') }.filter { it.isNotEmpty() && isCleanGurmukhi(it) }.distinct()
-                    wordsList.addAll(words)
+            val assetFiles = listOf("common_paragraphs.txt", PARAGRAPH_ASSET_FILENAME)
+            for (filename in assetFiles) {
+                try {
+                    context.assets.open(filename).use { input ->
+                        BufferedReader(InputStreamReader(input, "UTF-8")).use { reader ->
+                            val words = reader.readText().split(Regex("\\s+")).map { it.trim('|', '॥', ',', '.', '!', '?', ';', ':', '"', '\'', '(', ')', '[', ']', '{', '}', '—', '-', '#') }.filter { it.isNotEmpty() && isCleanGurmukhi(it) }.distinct()
+                            wordsList.addAll(words)
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.e(TAG, "Error reading asset file $filename", e)
                 }
             }
             try {

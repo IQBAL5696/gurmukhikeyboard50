@@ -55,12 +55,12 @@ class MyKey(
             return x >= left && x < right && y >= top && y < bottom
         }
         
-        // Expand hit area slightly for regular keys to handle gaps
-        val hMargin = (width * 0.10).toInt() // 10% of key width as extra horizontal hit area
-        val vMargin = (height * 0.15).toInt() // 15% of key height as extra vertical hit area
+        // Expand hit area to half the gap so adjacent keys meet at exact gap midpoint with 0 overlap
+        val halfGap = if (gap > 0) gap / 2 else (2 * density).toInt()
+        val vMargin = (height * 0.15).toInt()
         
-        var left = this.x - hMargin
-        var right = this.x + width // Do not expand right into adjacent right key
+        var left = this.x - halfGap
+        var right = this.x + width + halfGap
         val top = this.y - vMargin
         val bottom = this.y + height + vMargin
 

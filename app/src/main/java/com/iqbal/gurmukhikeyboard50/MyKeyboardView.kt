@@ -61,12 +61,7 @@ class MyKeyboardView(context: Context, attrs: AttributeSet?) : KeyboardView(cont
     private var gestureStartY = 0f
     private val gestureThreshold = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 25f, context.resources.displayMetrics)
 
-    private var previewPopup: PopupWindow? = null
-    private var previewTextView: TextView? = null
     private var currentPreviewKey: Keyboard.Key? = null
-    private val dismissHandler = Handler(Looper.getMainLooper())
-    private val dismissRunnable = Runnable { dismissKeyPreview() }
-    private val POPUP_DISMISS_DELAY = 20L
 
     private val longPressHandler = Handler(Looper.getMainLooper())
     private var longPressKey: Keyboard.Key? = null
@@ -249,13 +244,14 @@ class MyKeyboardView(context: Context, attrs: AttributeSet?) : KeyboardView(cont
     }
 
     private fun createRoundedDrawable(color: Int, pressedColor: Int, radius: Float, isCustomTheme: Boolean = false): Drawable {
+        val strokeColor = if (color == Color.WHITE || Color.red(color) > 200) Color.argb(35, 0, 0, 0) else Color.argb(30, 255, 255, 255)
+        val strokeWidthPx = (1 * context.resources.displayMetrics.density).toInt()
+
         val topDrawable = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             setColor(color)
             cornerRadius = radius
-            if (isCustomTheme) {
-                setStroke(1, Color.argb(40, 255, 255, 255))
-            }
+            setStroke(strokeWidthPx, strokeColor)
         }
 
         val normalDrawable = if (isCustomTheme) {
@@ -263,7 +259,7 @@ class MyKeyboardView(context: Context, attrs: AttributeSet?) : KeyboardView(cont
         } else {
             val elevation = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 2.5f, context.resources.displayMetrics).toInt()
             val shadowColor = darkenColor(color)
-            val shadowDrawable = GradientDrawable().apply { shape = GradientDrawable.RECTANGLE; setColor(shadowColor); cornerRadius = radius }
+            val shadowDrawable = GradientDrawable().apply { shape = GradientDrawable.RECTANGLE; setColor(shadowColor); cornerRadius = radius; setStroke(strokeWidthPx, strokeColor) }
             val layerDrawable = LayerDrawable(arrayOf(shadowDrawable, topDrawable))
             layerDrawable.setLayerInset(1, 0, 0, 0, elevation)
             layerDrawable
@@ -273,6 +269,7 @@ class MyKeyboardView(context: Context, attrs: AttributeSet?) : KeyboardView(cont
             shape = GradientDrawable.RECTANGLE
             setColor(if (isCustomTheme) Color.argb(60, 255, 255, 255) else pressedColor)
             cornerRadius = radius
+            setStroke(strokeWidthPx, strokeColor)
         }
 
         val stateListDrawable = StateListDrawable()
@@ -283,7 +280,13 @@ class MyKeyboardView(context: Context, attrs: AttributeSet?) : KeyboardView(cont
 
     private fun darkenColor(color: Int): Int { val hsv = FloatArray(3); Color.colorToHSV(color, hsv); hsv[2] *= 0.75f; return Color.HSVToColor(hsv) }
     fun setKeyTextSize(size: Float) { this.keyTextSize = size; invalidate() }
-    override fun setKeyboard(newKeyboard: Keyboard?) { super.setKeyboard(newKeyboard); loadCustomFont(); resolveThemeAttributes(); invalidate() }
+    override fun setKeyboard(newKeyboard: Keyboard?) {
+        super.setKeyboard(newKeyboard)
+        loadCustomFont()
+        resolveThemeAttributes()
+        invalidate()
+        requestLayout()
+    }
     override fun onAttachedToWindow() { super.onAttachedToWindow(); setPopupParent(this); setPopupOffset(0, 0) }
 
     private class KeyPreviewDrawable(
@@ -338,7 +341,6 @@ class MyKeyboardView(context: Context, attrs: AttributeSet?) : KeyboardView(cont
 
     private fun showKeyPreview(key: Keyboard.Key) {
         if (isLongPressHandled) return
-        dismissHandler.removeCallbacks(dismissRunnable)
         val sharedPrefs = PreferenceManager.getDefaultSharedPreferences(context)
         val popupEnabled = sharedPrefs.getBoolean("popup_on_keypress", true)
         val labelText = key.label?.toString() ?: if (key.codes.isNotEmpty() && key.codes[0] > 32) key.codes[0].toChar().toString() else ""
@@ -346,77 +348,21 @@ class MyKeyboardView(context: Context, attrs: AttributeSet?) : KeyboardView(cont
             dismissKeyPreview()
             return
         }
-        if (!isAttachedToWindow) return
 
         if (currentPreviewKey != key) {
-            dismissKeyPreview()
             currentPreviewKey = key
-        }
-
-        val scale = sharedPrefs.getInt("popup_size_scale", 100) / 100f
-        if (previewPopup == null) {
-            try {
-                val view = LayoutInflater.from(context).inflate(R.layout.small_key_preview, null)
-                previewTextView = view as TextView
-                previewPopup = PopupWindow(view, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                previewPopup?.isClippingEnabled = false
-                previewPopup?.isTouchable = false
-                previewPopup?.animationStyle = 0
-            } catch (e: Exception) {
-                Log.e("MyKeyboardView", "Failed to inflate key preview", e)
-                return
-            }
-        }
-
-        previewTextView?.text = labelText
-        previewTextView?.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f * scale)
-
-        val density = context.resources.displayMetrics.density
-        val radius = 8f * density
-
-        val popupWidth = maxOf((44 * density * scale).toInt(), (key.width * 1.1f).toInt())
-        val popupHeight = (50 * density * scale).toInt()
-
-        previewTextView?.background = KeyPreviewDrawable(keyPreviewBgColor, radius, density, key.width.toFloat())
-        previewTextView?.setTextColor(keyPreviewTextColor)
-        previewTextView?.gravity = Gravity.CENTER
-        previewTextView?.setPadding(0, 0, 0, (6 * density * scale).toInt())
-
-        val currentType = service?.keyboardManager?.currentKeyboardType
-        if (currentType == KeyboardType.ENGLISH || currentType == KeyboardType.NUMPAD) {
-            previewTextView?.typeface = if (isBoldMode) Typeface.create(Typeface.DEFAULT, Typeface.BOLD) else Typeface.DEFAULT
-        } else {
-            previewTextView?.typeface = customTypeface ?: Typeface.DEFAULT
-        }
-
-        previewTextView?.minWidth = popupWidth
-        previewTextView?.minHeight = popupHeight
-
-        val location = IntArray(2)
-        getLocationInWindow(location)
-        val x = location[0] + key.x + (key.width - popupWidth) / 2
-        val y = location[1] + key.y - popupHeight + (2 * density).toInt()
-
-        try {
-            if (previewPopup?.isShowing == true) {
-                previewPopup?.update(x, y, popupWidth, popupHeight)
-            } else {
-                previewPopup?.showAtLocation(this, Gravity.NO_GRAVITY, x, y)
-            }
-        } catch (e: Exception) {
-            Log.e("MyKeyboardView", "Error showing preview popup", e)
+            invalidate()
         }
     }
 
-    private fun dismissKeyPreview() {
-        currentPreviewKey = null
-        try {
-            if (previewPopup?.isShowing == true) {
-                previewPopup?.dismiss()
-            }
-        } catch (e: Exception) {}
+    private fun dismissKeyPreview(immediate: Boolean = false) {
+        if (currentPreviewKey != null) {
+            currentPreviewKey = null
+            invalidate()
+        }
     }
-    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); dismissHandler.removeCallbacks(dismissRunnable); dismissKeyPreview() }
+
+    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); dismissKeyPreview() }
 
     private fun showLongPressMenu(key: Keyboard.Key) {
         val variants = getVariantsForKey(key)
@@ -574,10 +520,10 @@ class MyKeyboardView(context: Context, attrs: AttributeSet?) : KeyboardView(cont
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 longPressHandler.removeCallbacks(longPressRunnable)
-                dismissHandler.postDelayed(dismissRunnable, POPUP_DISMISS_DELAY)
-
+                dismissKeyPreview(immediate = false)
                 swipePath.reset()
-                invalidate()
+
+                val superResult = try { super.onTouchEvent(me) } catch (_: Exception) { false }
 
                 if (isSwipeDetected) {
                     isSwipeDetected = false
@@ -588,7 +534,9 @@ class MyKeyboardView(context: Context, attrs: AttributeSet?) : KeyboardView(cont
                 if (isLongPressHandled) {
                     if (highlightedVariantIndex != -1) { onKeyboardActionListener?.onText(variantTextViews[highlightedVariantIndex].text) }
                     try { longPressMenuPopup?.dismiss() } catch (e: Exception) {}
-                    isLongPressHandled = false; unpressAllKeys(); return true
+                    isLongPressHandled = false
+                    unpressAllKeys()
+                    return true
                 }
 
                 // If it was a quick release on the spacebar, treat it as a tap regardless of movement
@@ -597,12 +545,25 @@ class MyKeyboardView(context: Context, attrs: AttributeSet?) : KeyboardView(cont
                     isSpacebarDragging = false
                 }
 
-                if (isSpacebarDragging) { isSpacebarDragging = false; spacebarStartX = -1f; unpressAllKeys(); val cancelEvent = MotionEvent.obtain(me); cancelEvent.action = MotionEvent.ACTION_CANCEL; super.onTouchEvent(cancelEvent); cancelEvent.recycle(); return true }
+                if (isSpacebarDragging) {
+                    isSpacebarDragging = false
+                    spacebarStartX = -1f
+                    unpressAllKeys()
+                    return true
+                }
 
                 spacebarStartX = -1f
-                val result = super.onTouchEvent(me)
+                val key = findKeyAt(x, y) ?: longPressKey
                 unpressAllKeys()
-                return result
+
+                if (key != null && me.action == MotionEvent.ACTION_UP && !superResult) {
+                    val primaryCode = key.codes.firstOrNull() ?: 0
+                    val listener = onKeyboardActionListener
+                    listener?.onPress(primaryCode)
+                    listener?.onKey(primaryCode, key.codes)
+                    listener?.onRelease(primaryCode)
+                }
+                return true
             }
         }
         return super.onTouchEvent(me)
@@ -611,31 +572,23 @@ class MyKeyboardView(context: Context, attrs: AttributeSet?) : KeyboardView(cont
     private fun findKeyAt(x: Int, y: Int): Keyboard.Key? {
         val keys = keyboard?.keys ?: return null
         // 1. Direct hit check
-        for (key in keys) if (key.isInside(x, y)) return key
+        for (key in keys) {
+            if (key.width <= 0 || key.height <= 0) continue
+            if (key.isInside(x, y)) return key
+        }
 
-        // 2. Proximity check with a larger margin for edge keys and corners
-        val density = context.resources.displayMetrics.density
-        val margin = (15 * density).toInt() // Larger margin for better responsiveness on edges
-
+        // 2. Fallback: closest key by center distance
         var closestKey: Keyboard.Key? = null
         var minDistance = Double.MAX_VALUE
 
         for (key in keys) {
-            // Check if touch is within the key's expanded bounds (with margin)
-            val expandedLeft = key.x - margin
-            val expandedRight = key.x + key.width + margin
-            val expandedTop = key.y - margin
-            val expandedBottom = key.y + key.height + margin
-
-            if (x >= expandedLeft && x < expandedRight && y >= expandedTop && y < expandedBottom) {
-                // Calculate distance to the center of the key to find the best match if multiple overlap
-                val centerX = key.x + key.width / 2.0
-                val centerY = key.y + key.height / 2.0
-                val dist = Math.sqrt((x - centerX) * (x - centerX) + (y - centerY) * (y - centerY))
-                if (dist < minDistance) {
-                    minDistance = dist
-                    closestKey = key
-                }
+            if (key.width <= 0 || key.height <= 0) continue
+            val centerX = key.x + key.width / 2.0
+            val centerY = key.y + key.height / 2.0
+            val dist = Math.sqrt((x - centerX) * (x - centerX) + (y - centerY) * (y - centerY))
+            if (dist < minDistance) {
+                minDistance = dist
+                closestKey = key
             }
         }
         return closestKey
@@ -647,6 +600,7 @@ class MyKeyboardView(context: Context, attrs: AttributeSet?) : KeyboardView(cont
         val currentType = service?.keyboardManager?.currentKeyboardType
 
         for (key in keys) {
+            if (key.width <= 0 || key.height <= 0) continue
             val isFunc = isFunctional(key)
             val backgroundDrawable = if (isFunc) functionalKeyBackground else keyboardKeyBackground
             val textColor = if (isFunc) functionalKeyTextColor else keyTextColor
@@ -701,6 +655,89 @@ class MyKeyboardView(context: Context, attrs: AttributeSet?) : KeyboardView(cont
                 }
             }
         }
+
+        currentPreviewKey?.let { key ->
+            drawKeyPreviewOverlay(canvas, key)
+        }
+    }
+
+    private fun drawKeyPreviewOverlay(canvas: Canvas, key: Keyboard.Key) {
+        val sharedPrefs = PreferenceManager.getDefaultSharedPreferences(context)
+        val popupEnabled = sharedPrefs.getBoolean("popup_on_keypress", true)
+        val labelText = key.label?.toString() ?: if (key.codes.isNotEmpty() && key.codes[0] > 32) key.codes[0].toChar().toString() else ""
+        if (!popupEnabled || isFunctional(key) || labelText.isEmpty()) return
+
+        val scale = sharedPrefs.getInt("popup_size_scale", 100) / 100f
+        val density = context.resources.displayMetrics.density
+
+        val popupWidth = maxOf((44 * density * scale).toInt(), (key.width * 1.15f).toInt())
+        val rawPopupHeight = (48 * density * scale).toInt()
+
+        val keyY = (key.y + paddingTop).toFloat()
+        val minY = -36f * density
+        val y = maxOf(keyY - rawPopupHeight + (4 * density), minY)
+
+        val actualHeight = (keyY + key.height * 0.85f) - y
+        val x = (key.x + paddingLeft + (key.width - popupWidth) / 2).toFloat()
+
+        canvas.save()
+        canvas.translate(x, y)
+
+        val w = popupWidth.toFloat()
+        val h = maxOf(rawPopupHeight.toFloat(), actualHeight)
+        val topBubbleHeight = minOf(rawPopupHeight * 0.70f, h * 0.65f)
+
+        val radius = 8f * density
+        val stemWidth = key.width * 0.80f
+        val stemLeft = (w - stemWidth) / 2f
+        val stemRight = stemLeft + stemWidth
+
+        val path = Path().apply {
+            reset()
+            moveTo(radius, 0f)
+            lineTo(w - radius, 0f)
+            quadTo(w, 0f, w, radius)
+            lineTo(w, topBubbleHeight - radius)
+            quadTo(w, topBubbleHeight, stemRight, topBubbleHeight + (4 * density))
+            lineTo(stemRight, h - (4 * density))
+            quadTo(stemRight, h, stemRight - (4 * density), h)
+            lineTo(stemLeft + (4 * density), h)
+            quadTo(stemLeft, h, stemLeft, h - (4 * density))
+            lineTo(stemLeft, topBubbleHeight + (4 * density))
+            quadTo(0f, topBubbleHeight, 0f, topBubbleHeight - radius)
+            lineTo(0f, radius)
+            quadTo(0f, 0f, radius, 0f)
+            close()
+        }
+
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = keyPreviewBgColor }
+        val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(45, 0, 0, 0)
+            style = Paint.Style.STROKE
+            strokeWidth = 1.2f * density
+        }
+
+        canvas.drawPath(path, bgPaint)
+        canvas.drawPath(path, strokePaint)
+
+        val maxTextSize = topBubbleHeight * 0.65f
+        val previewTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = keyPreviewTextColor
+            textSize = minOf(22f * scale * density, maxTextSize)
+            textAlign = Paint.Align.CENTER
+            val currentType = service?.keyboardManager?.currentKeyboardType
+            typeface = if (currentType == KeyboardType.ENGLISH || currentType == KeyboardType.NUMPAD) {
+                if (isBoldMode) Typeface.create(Typeface.DEFAULT, Typeface.BOLD) else Typeface.DEFAULT
+            } else {
+                customTypeface ?: Typeface.DEFAULT
+            }
+        }
+
+        val textX = w / 2f
+        val textY = (topBubbleHeight / 2f) - ((previewTextPaint.descent() + previewTextPaint.ascent()) / 2f)
+        canvas.drawText(labelText, textX, textY, previewTextPaint)
+
+        canvas.restore()
     }
 
     private fun isFunctional(key: Keyboard.Key): Boolean { val code = key.codes.firstOrNull() ?: 0; return when (code) { Keyboard.KEYCODE_DELETE, Keyboard.KEYCODE_SHIFT, Keyboard.KEYCODE_MODE_CHANGE, Keyboard.KEYCODE_DONE, -100, -101, -103, -2, 32, -153, ImeConstants.KEYCODE_SWITCH_TO_SYMBOLS, -140 -> true; else -> false } }

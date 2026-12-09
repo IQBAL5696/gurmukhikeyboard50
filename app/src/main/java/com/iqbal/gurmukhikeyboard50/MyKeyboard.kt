@@ -19,6 +19,7 @@ class MyKeyboard : Keyboard {
 
     private var isCapsLockOn: Boolean = false
     private var mRecalculatedHeight: Int = 0
+    var hideFirstRow: Boolean = false
 
     override fun getHeight(): Int {
         return if (mRecalculatedHeight > 0) mRecalculatedHeight else super.getHeight()
@@ -40,6 +41,11 @@ class MyKeyboard : Keyboard {
         val screenWidth = mContext.resources.displayMetrics.widthPixels
         val targetWidth = if (minWidth > 0) minWidth else screenWidth
         val scaleFactor = keyHeightPercent / 100f
+        val isAlphabetic = keys.any { key ->
+            val c = key.codes.firstOrNull() ?: 0
+            c > 64 && Character.isLetter(c)
+        }
+        val shouldHideRow0 = isAlphabetic && (hideFirstRow || sharedPreferences.getBoolean(ImeConstants.PREF_HIDE_TOP_NUMBER_ROW, false))
 
         // Side inset/margin to keep keys comfortably away from phone screen edges
         val sidePaddingPx = (6 * mContext.resources.displayMetrics.density).toInt()
@@ -50,6 +56,7 @@ class MyKeyboard : Keyboard {
 
         var currentY = 0
         var lastOriginalY = sortedY.firstOrNull() ?: 0
+        var visibleRowIndex = 0
 
         // Standard letter key width derived from a 10-key row
         val totalGaps10 = 9 * customGapPx
@@ -60,19 +67,50 @@ class MyKeyboard : Keyboard {
         for ((index, y) in sortedY.withIndex()) {
             val rowKeys = rows[y]?.sortedBy { (it as? MyKey)?.originalX ?: it.x } ?: continue
 
-            val rowSpacing = y - lastOriginalY
-            currentY += (rowSpacing * scaleFactor).toInt()
+            if (shouldHideRow0 && index == 0) {
+                for (key in rowKeys) {
+                    key.height = 0
+                    key.width = 0
+                    key.x = 0
+                    key.y = 0
+                }
+                lastOriginalY = y
+                continue
+            }
+
+            if (visibleRowIndex > 0) {
+                val deltaY = (y - lastOriginalY).coerceAtLeast(0)
+                currentY += (deltaY * scaleFactor).toInt()
+            }
             lastOriginalY = y
+            visibleRowIndex++
 
             val firstKeyInRow = rowKeys[0]
             val origHeight = (firstKeyInRow as? MyKey)?.originalHeight ?: firstKeyInRow.height
             val newHeight = (origHeight * scaleFactor).toInt()
 
             val numKeys = rowKeys.size
-            val totalGapsWidth = if (numKeys > 1) (numKeys - 1) * customGapPx else 0
+            val hasShift = rowKeys.any { it.codes.contains(-1) }
+            val hasBackspace = rowKeys.any { it.codes.contains(-5) }
 
-            if (numKeys == 10 && index < 2) {
-                // Top 2 letter/number rows (10 keys): distribute across usableWidth with side margin
+            if (numKeys == 5) {
+                // 5-Key Rows (Numpad / Number Keyboard rows - 5 keys distributed evenly)
+                val totalGaps5 = 4 * customGapPx
+                val available5 = (usableWidth - totalGaps5).coerceAtLeast(0)
+                val numPadKeyWidth = available5 / 5
+                val extraPixels5 = available5 % 5
+
+                var currentX = sidePaddingPx
+                for ((keyIndex, key) in rowKeys.withIndex()) {
+                    key.height = newHeight
+                    key.y = currentY
+                    key.width = numPadKeyWidth + if (keyIndex < extraPixels5) 1 else 0
+                    key.gap = if (keyIndex == 0) 0 else customGapPx
+                    key.x = currentX
+                    currentX += key.width + customGapPx
+                }
+            } else if (numKeys == 10 && !hasShift) {
+                // Top 10-key rows (Numbers / Top Letters)
                 var currentX = sidePaddingPx
                 for ((keyIndex, key) in rowKeys.withIndex()) {
                     key.height = newHeight
@@ -82,8 +120,8 @@ class MyKeyboard : Keyboard {
                     key.x = currentX
                     currentX += key.width + customGapPx
                 }
-            } else if (numKeys == 9 && index == 2) {
-                // Row 3 (Home row with 9 keys): EVERY key gets standardKeyWidth and is centered!
+            } else if (numKeys == 9 && !hasShift && !hasBackspace) {
+                // Home row (9 letter keys): Centered
                 val totalRowWidth = 9 * standardKeyWidth + 8 * customGapPx
                 val startX = sidePaddingPx + ((usableWidth - totalRowWidth) / 2).coerceAtLeast(0)
 
@@ -96,8 +134,63 @@ class MyKeyboard : Keyboard {
                     key.x = currentX
                     currentX += standardKeyWidth + customGapPx
                 }
+            } else if (hasShift && hasBackspace) {
+                // Shift Row (Row 4: Shift, 7 letters, Backspace)
+                val remainingWidth = usableWidth - (7 * standardKeyWidth + 8 * customGapPx)
+                val shiftWidth = remainingWidth / 2
+                val backspaceWidth = remainingWidth - shiftWidth
+
+                var currentX = sidePaddingPx
+                for ((keyIndex, key) in rowKeys.withIndex()) {
+                    key.height = newHeight
+                    key.y = currentY
+                    key.width = when {
+                        key.codes.contains(-1) -> shiftWidth
+                        key.codes.contains(-5) -> backspaceWidth
+                        else -> standardKeyWidth
+                    }
+                    key.gap = if (keyIndex == 0) 0 else customGapPx
+                    key.x = currentX
+                    currentX += key.width + customGapPx
+                }
+            } else if (rowKeys.any { it.codes.contains(32) }) {
+                // Universal Dynamic Solver for Bottom Row containing Spacebar across all keyboards
+                val langSwitchWidth = (standardKeyWidth * 1.35f).toInt()
+                val symbolToggleWidth = (standardKeyWidth * 1.25f).toInt()
+                val num0Width = (standardKeyWidth * 1.20f).toInt()
+                val searchWidth = (standardKeyWidth * 1.60f).toInt()
+                val backspaceWidth = (standardKeyWidth * 1.35f).toInt()
+
+                fun getKeyWidth(code: Int): Int = when (code) {
+                    -100, -101 -> langSwitchWidth
+                    -133, -138, -140, ImeConstants.KEYCODE_NUMPAD_SWITCH -> symbolToggleWidth
+                    48 -> num0Width
+                    -5 -> backspaceWidth
+                    -4 -> searchWidth
+                    else -> standardKeyWidth
+                }
+
+                val nonSpaceKeysSum = rowKeys.filter { !it.codes.contains(32) }.sumOf { key ->
+                    val code = key.codes.firstOrNull() ?: 0
+                    getKeyWidth(code)
+                }
+
+                val totalGaps = (rowKeys.size - 1) * customGapPx
+                val spaceWidth = (usableWidth - (nonSpaceKeysSum + totalGaps)).coerceAtLeast(standardKeyWidth)
+
+                var currentX = sidePaddingPx
+                for ((keyIndex, key) in rowKeys.withIndex()) {
+                    key.height = newHeight
+                    key.y = currentY
+                    val code = key.codes.firstOrNull() ?: 0
+                    key.width = if (code == 32) spaceWidth else getKeyWidth(code)
+                    key.gap = if (keyIndex == 0) 0 else customGapPx
+                    key.x = currentX
+                    currentX += key.width + customGapPx
+                }
             } else {
-                // Other rows (Shift row, Bottom row, Numpad, etc.)
+                // Fallback for symbols/other rows
+                val totalGapsWidth = if (numKeys > 1) (numKeys - 1) * customGapPx else 0
                 val availableWidth = (usableWidth - totalGapsWidth).coerceAtLeast(0)
                 val totalOrigWidth = rowKeys.sumOf { (it as? MyKey)?.originalWidth ?: it.width }
                 if (totalOrigWidth > 0) {

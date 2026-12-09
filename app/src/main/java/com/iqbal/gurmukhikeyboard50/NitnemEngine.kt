@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.util.TypedValue
 import android.view.*
 import android.widget.*
 import androidx.appcompat.app.AlertDialog
@@ -19,6 +20,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.PagerSnapHelper
 import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.*
 import java.util.*
@@ -57,8 +59,39 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
     private fun getStripColor() = if (isDarkMode) Color.parseColor("#121212") else Color.parseColor("#F5F5F5")
 
 
-    private fun getFrameColor() = if (isDarkMode) Color.parseColor("#424242") else Color.parseColor("#8D6E63")
-    private fun getFrameHighlightColor() = if (isDarkMode) Color.parseColor("#616161") else Color.parseColor("#D7CCC8")
+    private var borderColorTheme: Int
+        get() = nitnemPrefs.getInt("border_color_theme", 0)
+        set(value) = nitnemPrefs.edit().putInt("border_color_theme", value).apply()
+
+    private fun getFrameColor(): Int {
+        return when (borderColorTheme) {
+            0 -> if (isDarkMode) Color.parseColor("#FF6F00") else Color.parseColor("#E65100")
+            1 -> if (isDarkMode) Color.parseColor("#1A237E") else Color.parseColor("#0D47A1")
+            2 -> if (isDarkMode) Color.parseColor("#FF3D00") else Color.parseColor("#D84315")
+            3 -> if (isDarkMode) Color.parseColor("#D32F2F") else Color.parseColor("#B71C1C")
+            else -> if (isDarkMode) Color.parseColor("#FF6F00") else Color.parseColor("#E65100")
+        }
+    }
+
+    private fun getFrameAccentColor(): Int {
+        return when (borderColorTheme) {
+            0 -> if (isDarkMode) Color.parseColor("#B71C1C") else Color.parseColor("#C62828")
+            1 -> if (isDarkMode) Color.parseColor("#0288D1") else Color.parseColor("#1565C0")
+            2 -> if (isDarkMode) Color.parseColor("#AA00FF") else Color.parseColor("#7B1FA2")
+            3 -> if (isDarkMode) Color.parseColor("#FF8F00") else Color.parseColor("#E65100")
+            else -> if (isDarkMode) Color.parseColor("#B71C1C") else Color.parseColor("#C62828")
+        }
+    }
+
+    private fun getFrameHighlightColor(): Int {
+        return when (borderColorTheme) {
+            0 -> Color.parseColor("#FFD700")
+            1 -> Color.parseColor("#FFD700")
+            2 -> if (isDarkMode) Color.parseColor("#00E676") else Color.parseColor("#FFD700")
+            3 -> if (isDarkMode) Color.parseColor("#FFE082") else Color.parseColor("#FFB300")
+            else -> Color.parseColor("#FFD700")
+        }
+    }
 
     private fun createPhotoFrameDrawable(bgColor: Int): android.graphics.drawable.Drawable {
         val radius = 16.toPx().toFloat()
@@ -67,14 +100,30 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
             setStroke(12.toPx(), getFrameColor())
             cornerRadius = radius
         }
+        val middleFrame = GradientDrawable().apply {
+            setColor(Color.TRANSPARENT)
+            setStroke(3.toPx(), getFrameAccentColor())
+            cornerRadius = radius - 3.toPx()
+        }
         val innerFrame = GradientDrawable().apply {
             setColor(Color.TRANSPARENT)
             setStroke(2.toPx(), getFrameHighlightColor())
-            cornerRadius = radius - 4.toPx()
+            cornerRadius = radius - 6.toPx()
         }
 
-        return android.graphics.drawable.LayerDrawable(arrayOf(outerFrame, innerFrame)).apply {
-            setLayerInset(1, 10.toPx(), 10.toPx(), 10.toPx(), 10.toPx())
+        return android.graphics.drawable.LayerDrawable(arrayOf(outerFrame, middleFrame, innerFrame)).apply {
+            setLayerInset(1, 4.toPx(), 4.toPx(), 4.toPx(), 4.toPx())
+            setLayerInset(2, 9.toPx(), 9.toPx(), 9.toPx(), 9.toPx())
+        }
+    }
+
+    private fun getHeaderDrawable(): android.graphics.drawable.Drawable {
+        val r = 16.toPx().toFloat()
+        return GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(getFrameColor(), getFrameAccentColor())
+        ).apply {
+            setCornerRadii(floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f))
         }
     }
 
@@ -230,27 +279,37 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
         }
     }
 
+    private fun applySystemBarVisibility(window: Window) {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        @Suppress("DEPRECATION")
+        window.statusBarColor = Color.TRANSPARENT
+        @Suppress("DEPRECATION")
+        window.navigationBarColor = Color.TRANSPARENT
+
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.isAppearanceLightStatusBars = false // White status bar icons over header photo
+        controller.isAppearanceLightNavigationBars = !isDarkMode
+        controller.show(WindowInsetsCompat.Type.statusBars())
+        controller.hide(WindowInsetsCompat.Type.navigationBars())
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+    }
+
     private fun setupDialogWindow(dial: AlertDialog, focusable: Boolean = true, anchorView: View?, rootView: View? = null) {
         dial.window?.let { window ->
-            // Allow content to extend behind system bars, we will handle insets manually
-            WindowCompat.setDecorFitsSystemWindows(window, false)
-
-            // Set window background color and status bar style based on Nitnem theme
             window.setBackgroundDrawable(ColorDrawable(getBgColor()))
+            window.setGravity(Gravity.FILL)
 
             val insetsController = WindowCompat.getInsetsController(window, window.decorView)
-            insetsController.isAppearanceLightStatusBars = !isDarkMode
+            insetsController.isAppearanceLightStatusBars = false
             insetsController.isAppearanceLightNavigationBars = !isDarkMode
 
+            applySystemBarVisibility(window)
             window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
 
             if (rootView != null) {
-                androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(rootView) { v, insets ->
+                ViewCompat.setOnApplyWindowInsetsListener(rootView) { v, insets ->
                     val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-                    // Set bottom padding for the ROOT of the dialog to avoid navigation buttons
-                    // This will move everything UP by the navigation bar height
-                    // We don't set top padding here to allow frame to touch the top edge
-                    v.setPadding(systemBars.left, 0, systemBars.right, systemBars.bottom)
+                    v.setPadding(0, systemBars.top, 0, 0)
                     insets
                 }
             }
@@ -269,6 +328,13 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
                 }
             }
         }
+        dial.setOnShowListener {
+            dial.window?.let { window ->
+                applySystemBarVisibility(window)
+                window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+                window.setGravity(Gravity.FILL)
+            }
+        }
     }
 
     private fun applyPanelTheme() {
@@ -277,56 +343,14 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
             val closeBtn = view.findViewById<ImageButton>(R.id.btn_close_nitnem)
             val themeBtn = view.findViewById<ImageButton>(R.id.btn_theme_nitnem)
             val titleTv = view.findViewById<TextView>(R.id.nitnem_title)
+            val searchBtn = view.findViewById<ImageButton>(R.id.btn_search_nitnem)
 
-            view.background = createPhotoFrameDrawable(getBgColor())
-            // Set padding to ensure children don't cover the frame's border (12dp stroke)
-            view.setPadding(0, 0, 0, 12.toPx())
-
-            val titleContainer = titleTv?.parent as? LinearLayout
-            titleContainer?.let { container ->
-                val gd = GradientDrawable().apply {
-                    setColor(getFrameColor())
-                    val r = 16.toPx().toFloat()
-                    setCornerRadii(floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f))
-                }
-                container.background = gd
-                container.setPadding(16.toPx(), 18.toPx(), 16.toPx(), 16.toPx())
-                val lp = container.layoutParams as? LinearLayout.LayoutParams
-                lp?.setMargins(0, 0, 0, 0)
-
-                // Centered title for the front page
-                val fullTitle = "ਨਿਤਨੇਮ ਅਤੇ ਬਾਣੀਆਂ"
-                titleTv?.text = fullTitle
-                titleTv?.gravity = Gravity.CENTER
-                titleTv?.textSize = 18f
-
-                // Ensure the right part (if exists from previous loads) is removed
-                val rightTv = container.findViewWithTag<View>("right_title")
-                if (rightTv != null) {
-                    container.removeView(rightTv)
-                }
-            }
-
-            titleTv?.setTextColor(if (isDarkMode) Color.WHITE else Color.parseColor("#FFF3E0"))
+            view.setBackgroundColor(getBgColor())
             titleTv?.typeface = getCustomTypeface()
-            titleTv?.textSize = 18f
 
-            val searchBtn = mainNitnemView?.findViewById<ImageButton>(R.id.btn_search_nitnem)
-            searchBtn?.setColorFilter(if (isDarkMode) Color.WHITE else Color.parseColor("#FFF3E0"))
-            themeBtn?.setColorFilter(if (isDarkMode) Color.WHITE else Color.parseColor("#FFF3E0"))
-            closeBtn?.setColorFilter(if (isDarkMode) Color.WHITE else Color.parseColor("#FFF3E0"))
-
-            // Adjust RecyclerView container to be inside the frame (12dp stroke + 4dp gap = 16dp)
-            recyclerView?.parent?.let { parent ->
-                val lp = (parent as? View)?.layoutParams as? LinearLayout.LayoutParams
-                lp?.setMargins(16.toPx(), 0, 16.toPx(), 0)
-            }
-
-            // Adjust promo container to be inside the frame
-            mainNitnemView?.findViewById<LinearLayout>(R.id.promo_container)?.let { promo ->
-                val lp = promo.layoutParams as? LinearLayout.LayoutParams
-                lp?.setMargins(16.toPx(), 0, 16.toPx(), 16.toPx())
-            }
+            searchBtn?.setColorFilter(Color.WHITE)
+            themeBtn?.setColorFilter(Color.WHITE)
+            closeBtn?.setColorFilter(Color.WHITE)
 
             recyclerView?.adapter?.notifyDataSetChanged()
         }
@@ -512,12 +536,7 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
 
         val header = RelativeLayout(context).apply {
             layoutParams = LinearLayout.LayoutParams(-1, -2)
-            val gd = GradientDrawable().apply {
-                setColor(getFrameColor())
-                val r = 16.toPx().toFloat()
-                setCornerRadii(floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f))
-            }
-            background = gd
+            background = getHeaderDrawable()
             // Reduced top padding as title is now split and avoids center camera
             setPadding(16.toPx(), 18.toPx(), 16.toPx(), 16.toPx())
         }
@@ -606,12 +625,7 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
 
         val header = RelativeLayout(context).apply {
             layoutParams = LinearLayout.LayoutParams(-1, -2)
-            val gd = GradientDrawable().apply {
-                setColor(getFrameColor())
-                val r = 16.toPx().toFloat()
-                setCornerRadii(floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f))
-            }
-            background = gd
+            background = getHeaderDrawable()
             setPadding(16.toPx(), 18.toPx(), 16.toPx(), 16.toPx())
         }
 
@@ -702,12 +716,7 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
 
         val header = RelativeLayout(context).apply {
             layoutParams = LinearLayout.LayoutParams(-1, -2)
-            val gd = GradientDrawable().apply {
-                setColor(getFrameColor())
-                val r = 16.toPx().toFloat()
-                setCornerRadii(floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f))
-            }
-            background = gd
+            background = getHeaderDrawable()
             setPadding(16.toPx(), 18.toPx(), 16.toPx(), 16.toPx())
         }
 
@@ -784,12 +793,7 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
 
         val header = RelativeLayout(context).apply {
             layoutParams = LinearLayout.LayoutParams(-1, -2)
-            val gd = GradientDrawable().apply {
-                setColor(getFrameColor())
-                val r = 16.toPx().toFloat()
-                setCornerRadii(floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f))
-            }
-            background = gd
+            background = getHeaderDrawable()
             setPadding(16.toPx(), 18.toPx(), 16.toPx(), 16.toPx())
         }
 
@@ -834,6 +838,26 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
         }
         content.addView(themeOption)
 
+        val borderThemeNames = arrayOf(
+            "ਰਾਜਸੀ ਕੇਸਰੀ ਤੇ ਗੋਲਡ (Kesari & Gold)",
+            "ਰੋਇਲ ਬਲੂ ਤੇ ਗੋਲਡ (Royal Blue & Gold)",
+            "ਰੰਗ-ਬਿਰੰਗਾ (Vibrant Multi-Color)",
+            "ਰੂਬੀ ਲਾਲ ਤੇ ਕੇਸਰੀ (Crimson & Amber)"
+        )
+        val borderOption = Button(context).apply {
+            text = "ਬਾਰਡਰ ਰੰਮਗ/ਥੀਮ: ${borderThemeNames[borderColorTheme]}"
+            setBackgroundResource(R.drawable.rounded_button_bg)
+            setTextColor(Color.WHITE)
+            typeface = getCustomTypeface()
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 12.toPx() }
+            setOnClickListener {
+                borderColorTheme = (borderColorTheme + 1) % borderThemeNames.size
+                applyPanelTheme()
+                text = "ਬਾਰਡਰ ਰੰਮਗ/ਥੀਮ: ${borderThemeNames[borderColorTheme]}"
+            }
+        }
+        content.addView(borderOption)
+
         val searchOption = Button(context).apply {
             text = "ਗੁਰਬਾਣੀ ਖੋਜ (ਪਹਿਲੇ ਅੱਖਰ ਨਾਲ)"
             setBackgroundResource(R.drawable.rounded_button_bg)
@@ -871,12 +895,7 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
 
         val header = RelativeLayout(context).apply {
             layoutParams = LinearLayout.LayoutParams(-1, -2)
-            val gd = GradientDrawable().apply {
-                setColor(getFrameColor())
-                val r = 16.toPx().toFloat()
-                setCornerRadii(floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f))
-            }
-            background = gd
+            background = getHeaderDrawable()
             setPadding(16.toPx(), 18.toPx(), 16.toPx(), 16.toPx())
         }
 
@@ -953,12 +972,7 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
 
         val header = RelativeLayout(context).apply {
             layoutParams = LinearLayout.LayoutParams(-1, -2)
-            val gd = GradientDrawable().apply {
-                setColor(getFrameColor())
-                val r = 16.toPx().toFloat()
-                setCornerRadii(floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f))
-            }
-            background = gd
+            background = getHeaderDrawable()
             setPadding(16.toPx(), 18.toPx(), 16.toPx(), 16.toPx())
         }
 
@@ -1251,12 +1265,7 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
 
         val header = RelativeLayout(context).apply {
             layoutParams = LinearLayout.LayoutParams(-1, -2)
-            val gd = GradientDrawable().apply {
-                setColor(getFrameColor())
-                val r = 16.toPx().toFloat()
-                setCornerRadii(floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f))
-            }
-            background = gd
+            background = getHeaderDrawable()
             setPadding(16.toPx(), 18.toPx(), 16.toPx(), 16.toPx())
         }
 
@@ -1524,6 +1533,182 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
         showContentDialog(title = "ਸ਼ਬਦ", folderName = null, singleLine = shabadLine, anchorView = anchorView)
     }
 
+    data class BaniPageData(
+        val pageIndex: Int,
+        val angNumber: String?,
+        val lines: List<String>
+    )
+
+    private fun calculateLineHeight(
+        line: String,
+        textSize: Float,
+        availableWidthPx: Float,
+        density: Float
+    ): Float {
+        if (line.startsWith("PAGENO:")) return 0f
+
+        val fontSizePx = textSize * density
+        val paint = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            this.textSize = fontSizePx
+            this.typeface = getCustomTypeface() // ਅਸਲ ਬਾਣੀ ਵਾਲਾ Typeface
+        }
+
+        val width = availableWidthPx.toInt().coerceAtLeast(1)
+
+        val layout = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            @Suppress("WrongConstant")
+            val strategy = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+                android.graphics.text.LineBreaker.BREAK_STRATEGY_HIGH_QUALITY
+            else
+                android.text.Layout.BREAK_STRATEGY_HIGH_QUALITY
+
+            @Suppress("WrongConstant")
+            android.text.StaticLayout.Builder
+                .obtain(line, 0, line.length, paint, width)
+                .setAlignment(android.text.Layout.Alignment.ALIGN_NORMAL)
+                .setIncludePad(true)
+                .setLineSpacing(0f, 1.10f)
+                .setBreakStrategy(strategy)
+                .setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE)
+                .build()
+        } else {
+            @Suppress("DEPRECATION")
+            android.text.StaticLayout(line, paint, width, android.text.Layout.Alignment.ALIGN_NORMAL, 1.10f, 0f, true)
+        }
+
+        return layout.height.toFloat()
+    }
+
+    private fun countPhysicalLines(line: String, textSize: Float, availableWidthPx: Float, density: Float): Int {
+        if (line.startsWith("PAGENO:")) return 0
+        val fontSizePx = textSize * density
+        val avgCharWidth = fontSizePx * 0.52f
+        val charsPerLine = maxOf(10, (availableWidthPx / avgCharWidth).toInt())
+
+        val parts = line.split("\n")
+        var physicalCount = 0
+        for (part in parts) {
+            val trimmed = part.trim()
+            if (trimmed.isNotEmpty()) {
+                val linesForPart = Math.ceil(trimmed.length.toDouble() / charsPerLine).toInt()
+                physicalCount += maxOf(1, linesForPart)
+            }
+        }
+        return maxOf(1, physicalCount)
+    }
+
+    private fun createPagesFromLines(
+        linesList: List<String>,
+        showArth: Boolean,
+        showEnglish: Boolean,
+        textSize: Float = 28f,
+        availableHeightPx: Float = 1000f,
+        availableWidthPx: Float = 1000f
+    ): List<BaniPageData> {
+        if (linesList.isEmpty()) return emptyList()
+
+        val cleanLines = mutableListOf<String>()
+        val angMap = mutableMapOf<Int, String>()
+        var lastAng: String? = null
+
+        for (rawLine in linesList) {
+            if (rawLine.startsWith("PAGENO:")) {
+                lastAng = rawLine.substring(7)
+            } else if (rawLine.isNotBlank()) {
+                val parts = rawLine.split("\n")
+                for (part in parts) {
+                    val trimmed = part.trim()
+                    if (trimmed.isNotEmpty()) {
+                        angMap[cleanLines.size] = lastAng.orEmpty()
+                        cleanLines.add(trimmed)
+                    }
+                }
+            }
+        }
+
+        if (cleanLines.isEmpty()) return emptyList()
+
+        val density = context.resources.displayMetrics.density
+        val topPaddingPx = 4.toPx().toFloat()
+        val bottomPaddingPx = 8.toPx().toFloat()
+
+        val availableHeight = (availableHeightPx - topPaddingPx - bottomPaddingPx).coerceAtLeast(1f)
+
+        val maxPhysicalLinesPerPage = when {
+            textSize >= 50f -> 5
+            textSize >= 49f -> 5
+            textSize >= 48f -> 6
+            textSize >= 47f -> 6
+            textSize >= 46f -> 6
+            textSize >= 45f -> 6
+            textSize >= 44f -> 7
+            textSize >= 43f -> 7
+            textSize >= 42f -> 8
+            textSize >= 41f -> 8
+            textSize >= 40f -> 8
+            textSize >= 39f -> 9
+            textSize >= 38f -> 9
+            textSize >= 37f -> 10
+            textSize >= 36f -> 10
+            textSize >= 35f -> 10
+            textSize >= 34f -> 11
+            textSize >= 33f -> 11
+            textSize >= 32f -> 11
+            textSize >= 31f -> 11
+            textSize >= 30f -> 12
+            textSize >= 29f -> 12
+            textSize >= 28f -> 13
+            textSize >= 27f -> 13
+            textSize >= 26f -> 14
+            textSize >= 25f -> 14
+            textSize >= 24f -> 15
+            textSize >= 23f -> 15
+            textSize >= 22f -> 16
+            textSize >= 21f -> 17
+            textSize >= 20f -> 17
+            textSize >= 19f -> 20
+            textSize >= 18f -> 21
+            else -> 21
+        }
+
+        val pages = mutableListOf<BaniPageData>()
+        var currentChunk = mutableListOf<String>()
+        var currentHeight = 0f
+        var currentPhysicalLines = 0
+        var pageAng: String? = null
+
+        for (i in cleanLines.indices) {
+            val line = cleanLines[i]
+            val lineHeight = calculateLineHeight(line, textSize, availableWidthPx, density)
+            val linePhysicalCount = countPhysicalLines(line, textSize, availableWidthPx, density)
+
+            val testHeightExceeded = (currentHeight + lineHeight > availableHeight)
+            val physicalCapReached = (currentPhysicalLines + linePhysicalCount > maxPhysicalLinesPerPage)
+
+            if ((testHeightExceeded || physicalCapReached) && currentChunk.isNotEmpty()) {
+                pages.add(BaniPageData(pages.size, pageAng, ArrayList(currentChunk)))
+                currentChunk.clear()
+                currentHeight = 0f
+                currentPhysicalLines = 0
+                pageAng = null
+            }
+
+            if (currentChunk.isEmpty()) {
+                pageAng = angMap[i] ?: lastAng
+            }
+
+            currentChunk.add(line)
+            currentHeight += lineHeight
+            currentPhysicalLines += linePhysicalCount
+        }
+
+        if (currentChunk.isNotEmpty()) {
+            pages.add(BaniPageData(pages.size, pageAng, ArrayList(currentChunk)))
+        }
+
+        return pages
+    }
+
     @SuppressLint("ClickableViewAccessibility", "WrongConstant")
     private fun showContentDialog(
         title: String,
@@ -1539,12 +1724,18 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
         try {
             var isAutoScrolling = true
             var isBeingTouched = false
-            var currentTextSize = 28f
+            var currentTextSize = nitnemPrefs.getFloat("saved_text_size", 22f).coerceIn(22f, 50f)
             var isFirstLoad = true
 
             val dynamicColor = GurbaniSearchHelper.DynamicColor(getGurbaniNormalColor())
             val highlightColor = GurbaniSearchHelper.DynamicColor(getGurbaniHighlightColor())
             var currentPageOffsets: Map<String, Int> = emptyMap()
+
+            var isPageViewMode = nitnemPrefs.getBoolean("is_page_view_mode", true)
+            var currentPageIndex = 0
+            var pagesList = listOf<BaniPageData>()
+            var currentRawLinesList: List<String>? = null
+            var currentLoadedLines: List<String>? = null
 
             val contentKey = folderName ?: (if (singleLine != null) "line_${singleLine.hashCode()}" else if (preFetchedLines != null) "pref_lines_${preFetchedLines.hashCode()}" else "unknown")
 
@@ -1556,28 +1747,44 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
 
             val root = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                background = createPhotoFrameDrawable(getBgColor())
-                setPadding(0, 0, 0, 14.toPx())
+                setBackgroundColor(getBgColor())
+                setPadding(0, 0, 0, 0)
                 layoutParams = FrameLayout.LayoutParams(-1, -1)
             }
             parentRoot.addView(root)
 
+            val horizScroll = HorizontalScrollView(context).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    setMargins(4.toPx(), 2.toPx(), 4.toPx(), 4.toPx())
+                }
+                setBackgroundColor(getStripColor())
+                isHorizontalScrollBarEnabled = false
+                isFillViewport = true
+                visibility = View.VISIBLE
+            }
+            val controls = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(4.toPx(), 2.toPx(), 4.toPx(), 2.toPx())
+            }
+
             ViewCompat.setOnApplyWindowInsetsListener(parentRoot) { v, insets ->
                 val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-                v.setPadding(bars.left, 0, bars.right, bars.bottom)
+                v.setPadding(0, bars.top, 0, 0)
                 insets
             }
 
             val headerLayout = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
-                val gd = GradientDrawable().apply {
-                    setColor(getFrameColor())
-                    val r = 16.toPx().toFloat()
-                    setCornerRadii(floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f))
+                background = getHeaderDrawable()
+                setPadding(16.toPx(), 12.toPx(), 16.toPx(), 12.toPx())
+                visibility = View.GONE
+                layoutParams = LinearLayout.LayoutParams(-1, -2).apply {
+                    setMargins(0, 0, 0, 6.toPx())
                 }
-                background = gd
-                setPadding(16.toPx(), 18.toPx(), 16.toPx(), 16.toPx())
-                layoutParams = LinearLayout.LayoutParams(-1, -2)
             }
 
             val centerTv = TextView(context).apply {
@@ -1594,12 +1801,20 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
             headerLayout.addView(centerTv)
             root.addView(headerLayout)
 
+            // Content Container (Gurbani Reading Window) wrapped with dedicated Photo Frame Border
+            val contentContainer = FrameLayout(context).apply {
+                background = createPhotoFrameDrawable(getBgColor())
+                setPadding(0, 0, 0, 0)
+                layoutParams = LinearLayout.LayoutParams(-1, 0, 1f).apply {
+                    setMargins(0, 0, 0, 0)
+                }
+            }
 
             val scroll = ScrollView(context).apply {
-                layoutParams = LinearLayout.LayoutParams(-1, 0, 1f).apply {
-                    setMargins(12.toPx(), 0, 12.toPx(), 0)
+                layoutParams = FrameLayout.LayoutParams(-1, -1).apply {
+                    setMargins(0, 0, 0, 0)
                 }
-                setPadding(0, 12.toPx(), 0, 12.toPx())
+                setPadding(0, 0, 0, 0)
                 isVerticalScrollBarEnabled = true
                 isFillViewport = true
                 descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
@@ -1612,7 +1827,7 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
                     FrameLayout.LayoutParams.MATCH_PARENT,
                     FrameLayout.LayoutParams.WRAP_CONTENT
                 )
-                setPadding(10.toPx(), 20.toPx(), 10.toPx(), 80.toPx())
+                setPadding(32.toPx(), 56.toPx(), 32.toPx(), 80.toPx())
                 textSize = currentTextSize
                 setTextColor(getGurbaniNormalColor())
                 setLineSpacing(0f, 1.0f)
@@ -1628,26 +1843,184 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
                 isFocusable = false
                 isFocusableInTouchMode = false
             }; scroll.addView(tv)
-            root.addView(scroll)
+            contentContainer.addView(scroll)
 
-            val horizScroll = HorizontalScrollView(context).apply {
-                layoutParams = LinearLayout.LayoutParams(-1, -2).apply {
-                    setMargins(12.toPx(), 0, 12.toPx(), 12.toPx())
+            // Page View Container
+            val pageContainer = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = FrameLayout.LayoutParams(-1, -1)
+            }
+
+            val pageRecyclerView = RecyclerView(context).apply {
+                layoutParams = LinearLayout.LayoutParams(-1, 0, 1f).apply {
+                    setMargins(0, 0, 0, 0)
                 }
-                setBackgroundColor(getStripColor())
-                isHorizontalScrollBarEnabled = false
-                isFillViewport = true
-                post { fullScroll(View.FOCUS_RIGHT) }
+                isFocusable = false
+                isFocusableInTouchMode = false
             }
-            val controls = LinearLayout(context).apply {
+            val pageLayoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
+            pageRecyclerView.layoutManager = pageLayoutManager
+            val pagerSnapHelper = PagerSnapHelper()
+            pagerSnapHelper.attachToRecyclerView(pageRecyclerView)
+
+            val pageNavBar = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL or Gravity.END
-                setPadding(8.toPx(), 4.toPx(), 8.toPx(), 0)
+                gravity = Gravity.CENTER
+                visibility = View.VISIBLE
+                val gd = GradientDrawable().apply {
+                    setColor(getStripColor())
+                    cornerRadius = 8.toPx().toFloat()
+                }
+                background = gd
+                setPadding(8.toPx(), 2.toPx(), 8.toPx(), 2.toPx())
+                layoutParams = LinearLayout.LayoutParams(-1, 38.toPx()).apply {
+                    setMargins(12.toPx(), 2.toPx(), 12.toPx(), 4.toPx())
+                }
             }
+
+            val btnPrevPage = Button(context).apply {
+                text = "◀ ਪਿਛਲਾ"
+                setBackgroundResource(R.drawable.rounded_button_bg)
+                backgroundTintList = ColorStateList.valueOf(Color.parseColor("#1976D2"))
+                setTextColor(Color.WHITE)
+                textSize = 10f
+                setAllCaps(false)
+                setPadding(8.toPx(), 2.toPx(), 8.toPx(), 2.toPx())
+                layoutParams = LinearLayout.LayoutParams(-2, 32.toPx()).apply { marginEnd = 8.toPx() }
+            }
+
+            val tvPageIndicator = TextView(context).apply {
+                text = "ਪੰਨਾ 1 / 1"
+                setTextColor(if (isDarkMode) Color.WHITE else Color.parseColor("#3E2723"))
+                textSize = 13f
+                setTypeface(null, Typeface.BOLD)
+                gravity = Gravity.CENTER
+                isClickable = true
+                isFocusable = true
+                setPadding(12.toPx(), 4.toPx(), 12.toPx(), 4.toPx())
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+            }
+
+            val btnNextPage = Button(context).apply {
+                text = "ਅਗਲਾ ▶"
+                setBackgroundResource(R.drawable.rounded_button_bg)
+                backgroundTintList = ColorStateList.valueOf(Color.parseColor("#1976D2"))
+                setTextColor(Color.WHITE)
+                textSize = 10f
+                setAllCaps(false)
+                setPadding(8.toPx(), 2.toPx(), 8.toPx(), 2.toPx())
+                layoutParams = LinearLayout.LayoutParams(-2, 32.toPx()).apply { marginStart = 8.toPx() }
+            }
+
+            pageNavBar.addView(btnPrevPage)
+            pageNavBar.addView(tvPageIndicator)
+            pageNavBar.addView(btnNextPage)
+
+            val floralBorder = ImageView(context).apply {
+                setImageResource(R.drawable.nitnem_floral_border)
+                scaleType = ImageView.ScaleType.FIT_XY
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+                isClickable = false
+                isFocusable = false
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            contentContainer.addView(floralBorder)
+
+            pageContainer.addView(pageRecyclerView)
+            pageContainer.addView(pageNavBar)
+            contentContainer.addView(pageContainer)
+
+            root.addView(contentContainer)
+
+            fun updatePageIndicator() {
+                if (pagesList.isEmpty()) {
+                    tvPageIndicator.text = "ਪੰਨਾ 0 / 0"
+                    btnPrevPage.isEnabled = false
+                    btnNextPage.isEnabled = false
+                    btnPrevPage.alpha = 0.4f
+                    btnNextPage.alpha = 0.4f
+                    return
+                }
+                val safeIdx = currentPageIndex.coerceIn(0, pagesList.size - 1)
+                val page = pagesList[safeIdx]
+                val total = pagesList.size
+                val angPrefix = if (!page.angNumber.isNullOrEmpty()) "ਅੰਗ ${page.angNumber} (" else ""
+                val angSuffix = if (!page.angNumber.isNullOrEmpty()) ")" else ""
+                tvPageIndicator.text = "${angPrefix}ਪੰਨਾ ${safeIdx + 1} / ${total}${angSuffix}"
+                btnPrevPage.isEnabled = safeIdx > 0
+                btnNextPage.isEnabled = safeIdx < total - 1
+                btnPrevPage.alpha = if (safeIdx > 0) 1.0f else 0.4f
+                btnNextPage.alpha = if (safeIdx < total - 1) 1.0f else 0.4f
+            }
+
+            btnPrevPage.setOnClickListener {
+                if (currentPageIndex > 0) {
+                    currentPageIndex--
+                    pageRecyclerView.smoothScrollToPosition(currentPageIndex)
+                    updatePageIndicator()
+                    nitnemPrefs.edit().putInt("last_page_$contentKey", currentPageIndex).apply()
+                }
+            }
+
+            btnNextPage.setOnClickListener {
+                if (currentPageIndex < pagesList.size - 1) {
+                    currentPageIndex++
+                    pageRecyclerView.smoothScrollToPosition(currentPageIndex)
+                    updatePageIndicator()
+                    nitnemPrefs.edit().putInt("last_page_$contentKey", currentPageIndex).apply()
+                }
+            }
+
+            pageRecyclerView.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+                override fun onScrollStateChanged(rv: RecyclerView, newState: Int) {
+                    super.onScrollStateChanged(rv, newState)
+                    if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+                        val centerView = pagerSnapHelper.findSnapView(pageLayoutManager)
+                        if (centerView != null) {
+                            val pos = pageLayoutManager.getPosition(centerView)
+                            if (pos != RecyclerView.NO_POSITION && pos != currentPageIndex) {
+                                currentPageIndex = pos
+                                updatePageIndicator()
+                                nitnemPrefs.edit().putInt("last_page_$contentKey", currentPageIndex).apply()
+                            }
+                        }
+                    }
+                }
+            })
+
+
 
             var showArthGlobal = nitnemPrefs.getBoolean("show_arth_global", true)
             var showEnglishGlobal = nitnemPrefs.getBoolean("show_english_global", false)
             var updateContentFunc: (() -> Unit)? = null
+
+            val btnViewMode = Button(context).apply {
+                text = if (isPageViewMode) "📄 ਪੰਨਾ" else "📜 ਸਕ੍ਰੋਲ"
+                setBackgroundResource(R.drawable.rounded_button_bg)
+                backgroundTintList = ColorStateList.valueOf(
+                    if (isPageViewMode) Color.parseColor("#7B1FA2") else Color.parseColor("#455A64")
+                )
+                setTextColor(Color.WHITE)
+                setAllCaps(false)
+                textSize = 9.5f
+                setPadding(4.toPx(), 1.toPx(), 4.toPx(), 1.toPx())
+                layoutParams = LinearLayout.LayoutParams(-2, 28.toPx()).apply { marginEnd = 4.toPx() }
+            }
+
+            btnViewMode.setOnClickListener {
+                isPageViewMode = !isPageViewMode
+                nitnemPrefs.edit().putBoolean("is_page_view_mode", isPageViewMode).apply()
+                btnViewMode.text = if (isPageViewMode) "📄 ਪੰਨਾ" else "📜 ਸਕ੍ਰੋਲ"
+                btnViewMode.backgroundTintList = ColorStateList.valueOf(
+                    if (isPageViewMode) Color.parseColor("#7B1FA2") else Color.parseColor("#455A64")
+                )
+                scroll.visibility = if (isPageViewMode) View.GONE else View.VISIBLE
+                pageContainer.visibility = if (isPageViewMode) View.VISIBLE else View.GONE
+                updateContentFunc?.invoke()
+            }
 
             val btnLarivaar = Button(context).apply {
                 text = "ਲੜੀਵਾਰ"
@@ -1693,6 +2066,58 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
                     text = if (showEnglishGlobal) "ENG On" else "ENG Off"
                     backgroundTintList = ColorStateList.valueOf(if (showEnglishGlobal) Color.parseColor("#1565C0") else Color.parseColor("#757575"))
                     updateContentFunc?.invoke()
+                }
+            }
+
+            val btnZoomIndicator = Button(context).apply {
+                val zoomPct = ((currentTextSize / 22f) * 100).toInt()
+                text = "🔍 ${currentTextSize.toInt()} sp ($zoomPct%)"
+                setBackgroundResource(R.drawable.rounded_button_bg)
+                backgroundTintList = ColorStateList.valueOf(Color.parseColor("#00897B"))
+                setTextColor(Color.WHITE)
+                setAllCaps(false)
+                textSize = 9.5f
+                setPadding(6.toPx(), 1.toPx(), 6.toPx(), 1.toPx())
+                layoutParams = LinearLayout.LayoutParams(-2, 28.toPx()).apply { marginEnd = 2.toPx() }
+            }
+
+            val btnZoomOut = Button(context).apply {
+                text = "—"
+                setBackgroundResource(R.drawable.rounded_button_bg)
+                backgroundTintList = ColorStateList.valueOf(Color.parseColor("#37474F"))
+                setTextColor(Color.WHITE)
+                textSize = 12f
+                setTypeface(null, Typeface.BOLD)
+                setPadding(4.toPx(), 1.toPx(), 4.toPx(), 1.toPx())
+                layoutParams = LinearLayout.LayoutParams(-2, 28.toPx()).apply { marginEnd = 2.toPx() }
+                setOnClickListener {
+                    if (currentTextSize > 18f) {
+                        currentTextSize = (currentTextSize - 1f).coerceIn(18f, 50f)
+                        nitnemPrefs.edit().putFloat("saved_text_size", currentTextSize).apply()
+                        val zoomPct = ((currentTextSize / 22f) * 100).toInt()
+                        btnZoomIndicator.text = "🔍 ${currentTextSize.toInt()} sp ($zoomPct%)"
+                        updateContentFunc?.invoke()
+                    }
+                }
+            }
+
+            val btnZoomIn = Button(context).apply {
+                text = "+"
+                setBackgroundResource(R.drawable.rounded_button_bg)
+                backgroundTintList = ColorStateList.valueOf(Color.parseColor("#37474F"))
+                setTextColor(Color.WHITE)
+                textSize = 12f
+                setTypeface(null, Typeface.BOLD)
+                setPadding(4.toPx(), 1.toPx(), 4.toPx(), 1.toPx())
+                layoutParams = LinearLayout.LayoutParams(-2, 28.toPx()).apply { marginEnd = 4.toPx() }
+                setOnClickListener {
+                    if (currentTextSize < 50f) {
+                        currentTextSize = (currentTextSize + 1f).coerceIn(18f, 50f)
+                        nitnemPrefs.edit().putFloat("saved_text_size", currentTextSize).apply()
+                        val zoomPct = ((currentTextSize / 22f) * 100).toInt()
+                        btnZoomIndicator.text = "🔍 ${currentTextSize.toInt()} sp ($zoomPct%)"
+                        updateContentFunc?.invoke()
+                    }
                 }
             }
 
@@ -1771,6 +2196,180 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
             val btnTheme = Button(context).apply { text = if (isDarkMode) "LIGHT" else "DARK"; setBackgroundResource(R.drawable.rounded_button_bg); backgroundTintList = ColorStateList.valueOf(Color.parseColor("#607D8B")); setTextColor(Color.WHITE); textSize = 9.5f; setPadding(4.toPx(), 1.toPx(), 4.toPx(), 1.toPx()); layoutParams = LinearLayout.LayoutParams(-2, 28.toPx()).apply { marginEnd = 4.toPx() } }
             val btnClose = Button(context).apply { text = "✕"; setBackgroundResource(R.drawable.rounded_button_bg); backgroundTintList = ColorStateList.valueOf(Color.parseColor("#3E2723")); setTextColor(Color.WHITE); setAllCaps(false); textSize = 11f; setPadding(6.toPx(), 1.toPx(), 6.toPx(), 1.toPx()); layoutParams = LinearLayout.LayoutParams(-2, 28.toPx()) }
 
+            // Touch / Gesture listeners for pinch zoom and single tap toolbar toggle
+            // Pinch Zoom ਕਰਨ 'ਤੇ ਨਵੇਂ textSize ਨਾਲ ਪੰਨਿਆਂ ਦੀ ਮੁੜ-ਗਣਨਾ (Reflow)
+            val scaleDetector = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                override fun onScale(detector: ScaleGestureDetector): Boolean {
+                    currentTextSize = (currentTextSize * detector.scaleFactor).coerceIn(18f, 50f)
+                    tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, currentTextSize)
+                    val zoomPct = ((currentTextSize / 22f) * 100).toInt()
+                    btnZoomIndicator.text = "🔍 ${currentTextSize.toInt()} sp ($zoomPct%)"
+                    return true
+                }
+
+                override fun onScaleEnd(detector: ScaleGestureDetector) {
+                    super.onScaleEnd(detector)
+                    nitnemPrefs.edit().putFloat("saved_text_size", currentTextSize).apply()
+
+                    uiScope.launch {
+                        val lines = currentRawLinesList ?: return@launch
+                        if (lines.isEmpty()) return@launch
+
+                        val width = (pageRecyclerView.width - pageRecyclerView.paddingLeft - pageRecyclerView.paddingRight).toFloat()
+                        val height = (pageRecyclerView.height - pageRecyclerView.paddingTop - pageRecyclerView.paddingBottom).toFloat()
+
+                        val safeWidth = if (width > 0f) width else (context.resources.displayMetrics.widthPixels - 24.toPx()).toFloat()
+                        val safeHeight = if (height > 0f) height else (context.resources.displayMetrics.heightPixels - 90.toPx()).toFloat()
+
+                        val newPages = withContext(Dispatchers.Default) {
+                            createPagesFromLines(
+                                linesList = lines,
+                                showArth = showArthGlobal,
+                                showEnglish = showEnglishGlobal,
+                                textSize = currentTextSize,
+                                availableHeightPx = safeHeight,
+                                availableWidthPx = safeWidth
+                            )
+                        }
+
+                        pagesList = newPages
+                        currentPageIndex = currentPageIndex.coerceIn(0, maxOf(0, pagesList.size - 1))
+                        val zoomPct = ((currentTextSize / 22f) * 100).toInt()
+                        btnZoomIndicator.text = "🔍 ${currentTextSize.toInt()} sp ($zoomPct%)"
+
+                        if (pageRecyclerView.isComputingLayout) {
+                            pageRecyclerView.post {
+                                pageRecyclerView.adapter?.notifyDataSetChanged()
+                                pageRecyclerView.scrollToPosition(currentPageIndex)
+                                updatePageIndicator()
+                            }
+                        } else {
+                            pageRecyclerView.adapter?.notifyDataSetChanged()
+                            pageRecyclerView.scrollToPosition(currentPageIndex)
+                            updatePageIndicator()
+                        }
+                    }
+                }
+            })
+
+            val gestureDetector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
+                override fun onSingleTapUp(e: MotionEvent): Boolean {
+                    if (!isPageViewMode) {
+                        isAutoScrolling = !isAutoScrolling
+                    }
+                    return true
+                }
+            })
+
+            val touchListener = View.OnTouchListener { _, event ->
+                scaleDetector.onTouchEvent(event)
+                gestureDetector.onTouchEvent(event)
+                when (event.action) {
+                    MotionEvent.ACTION_DOWN -> isBeingTouched = true
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> isBeingTouched = false
+                }
+                false
+            }
+            scroll.setOnTouchListener(touchListener)
+            tv.setOnTouchListener(touchListener)
+
+            pageRecyclerView.addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
+                override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
+                    scaleDetector.onTouchEvent(e)
+                    gestureDetector.onTouchEvent(e)
+                    when (e.action) {
+                        MotionEvent.ACTION_DOWN -> isBeingTouched = true
+                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> isBeingTouched = false
+                    }
+                    return false
+                }
+            })
+
+            val pageAdapter = object : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+                override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+                    val pageFrame = object : FrameLayout(context) {
+                        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                            val parentHeight = View.MeasureSpec.getSize(heightMeasureSpec)
+                            val exactHeightSpec = if (parentHeight > 0) {
+                                View.MeasureSpec.makeMeasureSpec(parentHeight, View.MeasureSpec.EXACTLY)
+                            } else {
+                                heightMeasureSpec
+                            }
+                            val parentWidth = View.MeasureSpec.getSize(widthMeasureSpec)
+                            val exactWidthSpec = if (parentWidth > 0) {
+                                View.MeasureSpec.makeMeasureSpec(parentWidth, View.MeasureSpec.EXACTLY)
+                            } else {
+                                widthMeasureSpec
+                            }
+                            super.onMeasure(exactWidthSpec, exactHeightSpec)
+                        }
+                    }.apply {
+                        layoutParams = androidx.recyclerview.widget.RecyclerView.LayoutParams(
+                            androidx.recyclerview.widget.RecyclerView.LayoutParams.MATCH_PARENT,
+                            androidx.recyclerview.widget.RecyclerView.LayoutParams.MATCH_PARENT
+                        )
+                        setPadding(8.toPx(), 8.toPx(), 8.toPx(), 8.toPx())
+                    }
+                    val pageTv = TextView(context).apply {
+                        tag = "pageTvTag"
+                        layoutParams = FrameLayout.LayoutParams(
+                            FrameLayout.LayoutParams.MATCH_PARENT,
+                            FrameLayout.LayoutParams.WRAP_CONTENT,
+                            Gravity.CENTER
+                        )
+                        setPadding(28.toPx(), 6.toPx(), 28.toPx(), 6.toPx())
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, currentTextSize)
+                        setTextColor(getGurbaniNormalColor())
+                        setLineSpacing(0f, 1.05f)
+                        gravity = Gravity.CENTER
+                        val tf = getCustomTypeface()
+                        typeface = tf
+                        setTypeface(tf, Typeface.NORMAL)
+                        paint.isFakeBoldText = false
+                        setElegantTextHeight(true)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                            @Suppress("WrongConstant")
+                            breakStrategy = Layout.BREAK_STRATEGY_HIGH_QUALITY
+                        }
+                        isFocusable = false
+                        isFocusableInTouchMode = false
+                    }
+                    pageFrame.addView(pageTv)
+                    pageFrame.setOnTouchListener(touchListener)
+                    pageTv.setOnTouchListener(touchListener)
+                    return object : RecyclerView.ViewHolder(pageFrame) {}
+                }
+
+                override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+                    val page = pagesList[position]
+                    val pageFrame = holder.itemView as FrameLayout
+                    val pageTv = pageFrame.findViewWithTag<TextView>("pageTvTag") ?: return
+
+                    pageTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, currentTextSize)
+                    pageTv.setTextColor(getGurbaniNormalColor())
+                    pageTv.typeface = getCustomTypeface()
+
+                    val pageSpannable = GurbaniSearchHelper.getGurbaniSpannable(
+                        lines = page.lines,
+                        isLarivaar = isLarivaarGlobal,
+                        folderName = folderName ?: "",
+                        showArth = showArthGlobal,
+                        showEnglish = showEnglishGlobal,
+                        dynamicColor = dynamicColor,
+                        highlightColor = highlightColor,
+                        customTypeface = getCustomTypeface(),
+                        pageNumberColor = getPageNumberColor(),
+                        targetHighlightLine = targetHighlightLine,
+                        searchQuery = searchQuery,
+                        isDarkMode = isDarkMode
+                    )
+                    pageTv.text = GurbaniUIUtils.applyIkOnkarToSpannable(context, pageSpannable.spannable, pageTv.textSize, isLarivaarGlobal)
+                }
+
+                override fun getItemCount(): Int = pagesList.size
+            }
+            pageRecyclerView.adapter = pageAdapter
+
             fun updateContent() {
                 updateContentFunc = { updateContent() }
                 japjiScrollJob?.cancel()
@@ -1782,13 +2381,21 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
                         if (rawParagraphs.isEmpty()) listOf("ਪਾਠ ਲੋਡ ਨਹੀਂ ਹੋ ਸਕਿਆ") else {
                             val sentences = GurbaniSearchHelper.splitIntoSentences(rawParagraphs)
                             sentences.map { line ->
-                                val localArth = GurbaniMeaningHelper.getLineMeanings(context, line)
-                                if (localArth.isNotEmpty()) line + localArth else line
+                                if (showArthGlobal) {
+                                    val localArth = GurbaniMeaningHelper.getLineMeanings(context, line)
+                                    if (localArth.isNotEmpty()) line + localArth else line
+                                } else {
+                                    line
+                                }
                             }
                         }
                     } else if (singleLine != null) {
-                        val localArth = GurbaniMeaningHelper.getLineMeanings(context, singleLine)
-                        listOf(if (localArth.isNotEmpty()) singleLine + localArth else singleLine)
+                        if (showArthGlobal) {
+                            val localArth = GurbaniMeaningHelper.getLineMeanings(context, singleLine)
+                            listOf(if (localArth.isNotEmpty()) singleLine + localArth else singleLine)
+                        } else {
+                            listOf(singleLine)
+                        }
                     } else listOf("No Content")
 
                     val spannableResult = GurbaniSearchHelper.getGurbaniSpannable(
@@ -1808,7 +2415,37 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
                     currentPageOffsets = spannableResult.pageOffsets
                     tv.text = GurbaniUIUtils.applyIkOnkarToSpannable(context, spannableResult.spannable, tv.textSize, isLarivaarGlobal)
 
-                    // Scroll to target highlight position if available, else restore saved scroll position on first load
+                    currentRawLinesList = lines
+                    pageRecyclerView.post {
+                        val width = (pageRecyclerView.width - pageRecyclerView.paddingLeft - pageRecyclerView.paddingRight).toFloat()
+                        val height = (pageRecyclerView.height - pageRecyclerView.paddingTop - pageRecyclerView.paddingBottom).toFloat()
+
+                        if (width > 0f && height > 0f) {
+                            pagesList = createPagesFromLines(
+                                linesList = lines,
+                                showArth = showArthGlobal,
+                                showEnglish = showEnglishGlobal,
+                                textSize = currentTextSize,
+                                availableHeightPx = height,
+                                availableWidthPx = width
+                            )
+                        } else {
+                            val dm = context.resources.displayMetrics
+                            val pageHeightPx = (dm.heightPixels - 90.toPx()).toFloat()
+                            val pageWidthPx = (dm.widthPixels - 24.toPx()).toFloat()
+                            pagesList = createPagesFromLines(lines, showArthGlobal, showEnglishGlobal, currentTextSize, pageHeightPx, pageWidthPx)
+                        }
+
+                        pageAdapter.notifyDataSetChanged()
+                        currentPageIndex = 0
+                        pageRecyclerView.scrollToPosition(0)
+                        updatePageIndicator()
+                    }
+
+                    scroll.visibility = if (isPageViewMode) View.GONE else View.VISIBLE
+                    pageContainer.visibility = if (isPageViewMode) View.VISIBLE else View.GONE
+
+                    // Set target page or restore saved scroll/page position
                     val targetOffset = spannableResult.targetHighlightOffset
                     if (targetOffset != null && targetOffset >= 0) {
                         tv.post {
@@ -1819,19 +2456,39 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
                                 scroll.scrollTo(0, scrollY)
                             }
                         }
+                        // Find page corresponding to targetHighlightLine
+                        if (targetHighlightLine != null) {
+                            val targetPageIdx = pagesList.indexOfFirst { page ->
+                                page.lines.any { it.contains(targetHighlightLine, ignoreCase = true) }
+                            }
+                            if (targetPageIdx != -1) {
+                                currentPageIndex = targetPageIdx
+                            }
+                        }
                     } else if (isFirstLoad) {
                         val savedY = nitnemPrefs.getInt("last_pos_$contentKey", 0)
                         if (savedY > 0) {
-                            delay(300) // Give more time for measurement
+                            delay(300)
                             scroll.post { scroll.scrollTo(0, savedY) }
+                        }
+                        val savedPage = nitnemPrefs.getInt("last_page_$contentKey", 0)
+                        if (pagesList.isNotEmpty()) {
+                            currentPageIndex = savedPage.coerceIn(0, pagesList.size - 1)
                         }
                     }
                     isFirstLoad = false
 
+                    if (pagesList.isNotEmpty()) {
+                        pageRecyclerView.scrollToPosition(currentPageIndex)
+                    }
+                    updatePageIndicator()
+
                     if (lines.size > 1) {
                         delay(100)
                         while (isActive) {
-                            if (isAutoScrolling && !isBeingTouched) scroll.scrollBy(0, 1)
+                            if (isAutoScrolling && !isBeingTouched && !isPageViewMode) {
+                                scroll.scrollBy(0, 1)
+                            }
                             delay(when(savedSpeedLevel) {
                                 1 -> 85L; 2 -> 65L; 3 -> 50L; 4 -> 40L; 5 -> 30L;
                                 6 -> 22L; 7 -> 15L; 8 -> 10L; 9 -> 5L; 10 -> 2L;
@@ -1851,22 +2508,27 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
 
             btnTheme.setOnClickListener {
                 isDarkMode = !isDarkMode
-                root.background = createPhotoFrameDrawable(getBgColor())
-                root.setPadding(0, 0, 0, 14.toPx())
+                root.setBackgroundColor(getBgColor())
+                root.setPadding(0, 0, 0, 0)
+                contentContainer.background = createPhotoFrameDrawable(getBgColor())
 
                 headerLayout.apply {
-                    val gd = GradientDrawable().apply {
-                        setColor(getFrameColor())
-                        val r = 16.toPx().toFloat()
-                        setCornerRadii(floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f))
-                    }
-                    background = gd
+                    background = getHeaderDrawable()
                     setPadding(16.toPx(), 18.toPx(), 16.toPx(), 16.toPx())
                 }
 
                 for (i in 0 until headerLayout.childCount) {
                     (headerLayout.getChildAt(i) as? TextView)?.setTextColor(if (isDarkMode) Color.WHITE else Color.parseColor("#FFF3E0"))
                 }
+
+                pageNavBar.apply {
+                    val gd = GradientDrawable().apply {
+                        setColor(getStripColor())
+                        cornerRadius = 8.toPx().toFloat()
+                    }
+                    background = gd
+                }
+                tvPageIndicator.setTextColor(if (isDarkMode) Color.WHITE else Color.parseColor("#3E2723"))
 
                 horizScroll.setBackgroundColor(getStripColor())
                 tv.setTextColor(getGurbaniNormalColor())
@@ -1888,43 +2550,22 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
                 updateContent()
             }
 
-            val scaleDetector = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
-                override fun onScale(detector: ScaleGestureDetector): Boolean {
-                    currentTextSize *= detector.scaleFactor; currentTextSize = currentTextSize.coerceIn(14f, 75f); tv.textSize = currentTextSize; updateContent(); return true
-                }
-            })
-
-            val gestureDetector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
-                override fun onSingleTapUp(e: MotionEvent): Boolean {
-                    if (horizScroll.visibility == View.VISIBLE) {
-                        horizScroll.visibility = View.GONE
-                        isAutoScrolling = true
-                    } else {
-                        horizScroll.visibility = View.VISIBLE
-                        isAutoScrolling = false
-                    }
-                    return true
-                }
-            })
-
-            val touchListener = View.OnTouchListener { _, event ->
-                scaleDetector.onTouchEvent(event)
-                gestureDetector.onTouchEvent(event)
-                when (event.action) {
-                    MotionEvent.ACTION_DOWN -> isBeingTouched = true
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> isBeingTouched = false
-                }
-                false
-            }
-            scroll.setOnTouchListener(touchListener)
-            tv.setOnTouchListener(touchListener)
-
             btnLarivaar.setOnClickListener {
                 isLarivaarGlobal = !isLarivaarGlobal
                 btnLarivaar.backgroundTintList = ColorStateList.valueOf(if (isLarivaarGlobal) Color.parseColor("#4CAF50") else Color.parseColor("#EF6C00"))
                 updateContent()
             }
-            btnTop.setOnClickListener { scroll.fullScroll(View.FOCUS_UP) }
+
+            btnTop.setOnClickListener {
+                if (isPageViewMode) {
+                    currentPageIndex = 0
+                    pageRecyclerView.scrollToPosition(0)
+                    updatePageIndicator()
+                    nitnemPrefs.edit().putInt("last_page_$contentKey", 0).apply()
+                } else {
+                    scroll.fullScroll(View.FOCUS_UP)
+                }
+            }
 
             btnSpeedDown.setOnClickListener {
                 if (savedSpeedLevel > 1) {
@@ -1943,30 +2584,63 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
                 }
             }
 
-            btnPage.setOnClickListener {
+            val pageJumpDialogAction = {
                 val input = EditText(context).apply {
-                    hint = "ਅੰਗ ਨੰਬਰ ਭਰੋ (1-1430)"
+                    hint = "ਅੰਗ / ਪੰਨਾ ਨੰਬਰ ਭਰੋ (1-${pagesList.size})"
                     inputType = android.text.InputType.TYPE_CLASS_NUMBER
                 }
                 AlertDialog.Builder(context)
-                    .setTitle("ਅੰਗ ਨੰਬਰ")
+                    .setTitle("ਅੰਗ / ਪੰਨਾ ਨੰਬਰ")
                     .setView(input)
                     .setPositiveButton("ਠੀਕ") { _, _ ->
-                        val pStr = GurbaniSearchHelper.toGurmukhi(input.text.toString())
-                        val offset = currentPageOffsets[pStr]
-                        if (offset != null) {
-                            tv.layout?.let { layout ->
-                                val line = layout.getLineForOffset(offset)
-                                val y = layout.getLineTop(line)
-                                scroll.smoothScrollTo(0, y)
+                        val inputStr = input.text.toString().trim()
+                        val gurmukhiInput = GurbaniSearchHelper.toGurmukhi(inputStr)
+                        var foundPos = -1
+
+                        // 1. Check if input matches an Ang number
+                        val targetAngIdx = pagesList.indexOfFirst { page ->
+                            page.angNumber == inputStr || page.angNumber == gurmukhiInput
+                        }
+                        if (targetAngIdx != -1) {
+                            foundPos = targetAngIdx
+                        } else {
+                            // 2. Try as 1-based page index
+                            val pNum = inputStr.toIntOrNull()
+                            if (pNum != null && pNum in 1..pagesList.size) {
+                                foundPos = pNum - 1
+                            }
+                        }
+
+                        if (foundPos != -1) {
+                            currentPageIndex = foundPos
+                            if (isPageViewMode) {
+                                pageRecyclerView.scrollToPosition(currentPageIndex)
+                                updatePageIndicator()
+                                nitnemPrefs.edit().putInt("last_page_$contentKey", currentPageIndex).apply()
+                            } else {
+                                val pStr = GurbaniSearchHelper.toGurmukhi(inputStr)
+                                val offset = currentPageOffsets[pStr]
+                                if (offset != null) {
+                                    tv.layout?.let { layout ->
+                                        val line = layout.getLineForOffset(offset)
+                                        val y = layout.getLineTop(line)
+                                        scroll.smoothScrollTo(0, y)
+                                    }
+                                } else {
+                                    pageRecyclerView.scrollToPosition(currentPageIndex)
+                                    updatePageIndicator()
+                                }
                             }
                         } else {
-                            Toast.makeText(context, "ਅੰਗ ਨਹੀਂ ਲੱਭਿਆ", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "ਅੰਗ/ਪੰਨਾ ਨਹੀਂ ਲੱਭਿਆ", Toast.LENGTH_SHORT).show()
                         }
                     }
                     .setNegativeButton("ਰੱਦ ਕਰੋ", null)
                     .show()
             }
+
+            btnPage.setOnClickListener { pageJumpDialogAction() }
+            tvPageIndicator.setOnClickListener { pageJumpDialogAction() }
 
             val webUrl = getNitnemWebUrl(folderName)
             val btnWebPage = if (webUrl != null) Button(context).apply {
@@ -1986,9 +2660,13 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
                 }
             } else null
 
+            controls.addView(btnViewMode)
             controls.addView(btnLarivaar)
             controls.addView(btnArth)
             controls.addView(btnEnglish)
+            controls.addView(btnZoomOut)
+            controls.addView(btnZoomIndicator)
+            controls.addView(btnZoomIn)
             if (btnPrev != null) controls.addView(btnPrev)
             if (btnNext != null) controls.addView(btnNext)
             if (btnWebPage != null) controls.addView(btnWebPage)
@@ -2001,10 +2679,16 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
             horizScroll.addView(controls)
             root.addView(horizScroll)
 
+            updateContent()
+
             val dial = AlertDialog.Builder(context, android.R.style.Theme_NoTitleBar_Fullscreen).setView(parentRoot).create()
             btnClose.setOnClickListener { dial.dismiss() }
             setupDialogWindow(dial, anchorView = anchorView, rootView = parentRoot)
             dial.show()
+            dial.window?.let { window ->
+                applySystemBarVisibility(window)
+                window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+            }
             btnNext?.setOnClickListener {
                 isSwitchingBani = true
                 dial.dismiss()
@@ -2052,10 +2736,10 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
             dial.setOnDismissListener {
                 if (!isSwitchingBani) {
                     nitnemPrefs.edit().putInt("last_pos_$contentKey", scroll.scrollY).apply()
+                    nitnemPrefs.edit().putInt("last_page_$contentKey", currentPageIndex).apply()
                 }
                 japjiScrollJob?.cancel()
             }
-            updateContent()
         } catch (e: Exception) {
             Log.e("Gurbani", "Error showing Gurbani dialog")
             Toast.makeText(context, "ਪਾਠ ਖੋਲ੍ਹਣ ਵਿੱਚ ਦਿੱਕਤ ਆਈ", Toast.LENGTH_SHORT).show()
@@ -2167,12 +2851,7 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
 
         val header = RelativeLayout(context).apply {
             layoutParams = LinearLayout.LayoutParams(-1, -2)
-            val gd = GradientDrawable().apply {
-                setColor(getFrameColor())
-                val r = 16.toPx().toFloat()
-                setCornerRadii(floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f))
-            }
-            background = gd
+            background = getHeaderDrawable()
             setPadding(16.toPx(), 18.toPx(), 16.toPx(), 16.toPx())
         }
 
@@ -2489,12 +3168,7 @@ class NitnemEngine(private val context: Context, private val onDismiss: () -> Un
 
         val header = RelativeLayout(context).apply {
             layoutParams = LinearLayout.LayoutParams(-1, -2)
-            val gd = GradientDrawable().apply {
-                setColor(getFrameColor())
-                val r = 16.toPx().toFloat()
-                setCornerRadii(floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f))
-            }
-            background = gd
+            background = getHeaderDrawable()
             setPadding(16.toPx(), 18.toPx(), 16.toPx(), 16.toPx())
         }
 
